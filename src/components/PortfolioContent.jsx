@@ -7,10 +7,10 @@ import { MOTION_QUERY } from '../motion.js';
 import { playUiChime } from '../sfx.js';
 
 const MASCOT_TIPS = [
-  "Çalışma Alanı 3'teki canlı saldırı topolojisini denedin mi? ⚡",
+  'SSRF-Ghost projesinde bir IP yaz, hangi filtrenin kandığını gör ⚡',
   't1 terminalinde gizli ~/.auth.log dosyası seni bekliyor 👀',
   'Masaüstünde boş bir yere sağ tıkla → tema değiştir ve ekranı kilitle!',
-  "Çalışma Alanı 4'te Cyber HUD ve MITRE ATT&CK haritası açık.",
+  'google-dork-auditor sayfasında kendi alan adını kontrol et.',
   'Saldırıyı anla, savunmayı kur. — Purple Loop aktif ⚑',
 ];
 
@@ -21,7 +21,7 @@ const SCROLL_PER_UNIT = 32;
 
 // Hero'daki "Enter"dan sonra açılan oturum. Bölüm ekrana sabitlenir (pin):
 // siyah ekran → duvar kağıdı → panel, simgeler, pencereler → terminaller yazar.
-// Sekmeler ve 1–4 çalışma alanları scroll'la değişmez, tıklamayla çalışır.
+// Sekmeler scroll'la değişmez, tıklamayla çalışır.
 export default function PortfolioContent() {
   const sectionRef = useRef(null);
   const desktopRef = useRef(null);
@@ -119,7 +119,7 @@ export default function PortfolioContent() {
               ['E-posta', `mailto:${P.email}`],
               ['CV ↓', P.cv],
             ].filter(([, href]) => href).map(([k, href]) => (
-              <a key={k} href={href} target="_blank" rel="noreferrer" className="underline decoration-white/20 underline-offset-4 hover:text-white">
+              <a key={k} href={href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center underline decoration-white/20 underline-offset-4 hover:text-white">
                 {k}
               </a>
             ))}

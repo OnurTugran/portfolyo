@@ -20,6 +20,7 @@ npm run build    # dist/ klasörüne derler
 | Projeler | `src/components/KaliDesktop.jsx` → `PROJECTS` (kapak çizimleri: `ProjectCover.jsx`) |
 | Sekme içerikleri (Hakkımda, Yetkinlikler…) | `src/components/KaliDesktop.jsx` → `TabContent` |
 | Terminal komutları | `src/components/KaliDesktop.jsx` → `TERMINALS` |
+| Projelerdeki canlı denemeler | `src/components/ProjectDemo.jsx` (SSRF filtreleri: `src/ssrf.js`, test: `npm test`) |
 | CV (repoda yok) | PDF'i `public/cv/` içine koy, `.env.local` → `VITE_CV_FILE=cv/dosya.pdf` |
 | Link önizleme görseli / adresi | `public/og-image.jpg`, `.env` → `VITE_SITE_URL` |
 

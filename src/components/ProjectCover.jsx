@@ -14,6 +14,20 @@ const grid = (
 );
 
 const ART = {
+  'llm-guard-auditor': (c) => (
+    <g fill="none" stroke={c} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M28 28h48q6 0 6 6v28q0 6-6 6H48L32 79V68h-4q-6 0-6-6V34q0-6 6-6Z" />
+      <path d="M34 41h36M34 49h24M34 57h30" strokeOpacity=".6" />
+      <path d="M88 50h30m64 0h32" strokeDasharray="3 5" className="pc-flow" />
+      <path d="M112 45l6 5-6 5m96-10 6 5-6 5" />
+      <path d="M150 16q12 9 25 11v18q0 24-25 38-25-14-25-38V27q13-2 25-11Z" />
+      <circle cx="148" cy="45" r="10" />
+      <path d="m155 52 9 9" />
+      <path d="M249 26 277 73h-56Z" fill={c} fillOpacity=".08" />
+      <path d="M249 42v14" strokeWidth="2.5" />
+      <circle cx="249" cy="64" r="1.6" fill={c} />
+    </g>
+  ),
   // SSRF: istek sunucunun içinden iç ağa "hayalet" gibi sızar, WAF duvarını atlar
   'SSRF-Ghost': (c) => (
     <g fill="none" stroke={c} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
@@ -22,6 +36,7 @@ const ART = {
       <path d="M128 18v64" strokeDasharray="4 4" strokeOpacity="0.7" />
       <text x="114" y="94" fill={c} stroke="none" fontSize="8" fontFamily="monospace" opacity="0.7">WAF</text>
       <path d="M64 50 C100 50 104 20 128 20 C152 20 156 50 192 50" strokeDasharray="2 5" className="pc-flow" />
+      <path className="pc-packet" pathLength="100" strokeWidth="4" d="M64 50 C100 50 104 20 128 20 C152 20 156 50 192 50" />
       <g className="pc-ghost">
         <path d="M210 70 v-22 a14 14 0 0 1 28 0 v22 l-5 -5 -4 5 -5 -5 -5 5 -4 -5 z" />
         <circle cx="219" cy="48" r="2" fill={c} />
@@ -83,6 +98,7 @@ const ART = {
           className={i === 1 ? undefined : 'pc-flow'}
         />
       ))}
+      <path className="pc-packet" pathLength="100" strokeWidth="4" d="M78 50H222" />
       <text x="128" y="90" fill={c} stroke="none" fontSize="9" fontFamily="monospace" opacity="0.7">:4444</text>
     </g>
   ),

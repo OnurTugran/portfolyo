@@ -2,12 +2,9 @@ import { forwardRef, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import ProjectCover from './ProjectCover.jsx';
 import AmbientWallpaper from './AmbientWallpaper.jsx';
-import SocWaveform from './SocWaveform.jsx';
-import CyberTopology from './CyberTopology.jsx';
-import CyberHud from './CyberHud.jsx';
+import ProjectDemo from './ProjectDemo.jsx';
 import {
   isSfxEnabled,
-  playAlertBlip,
   playKeyClick,
   playLoginSuccess,
   playStaticTick,
@@ -53,14 +50,24 @@ const TABS = [
 const REPO = (name) => `${P.github}/${name}`;
 const PROJECTS = [
   {
+    name: 'llm-guard-auditor',
+    side: 'purple',
+    text: 'Yapay zeka sohbet sistemlerini OWASP LLM Top 10 senaryolarıyla deneyen güvenlik denetim aracı.',
+    tags: ['Python', 'LLM güvenliği', 'OWASP LLM Top 10'],
+    problem: 'LLM tabanlı sohbet sistemleri prompt injection, sistem promptu sızıntısı ve hassas bilgi ifşası gibi klasik taramaların görmediği açıklar taşıyabiliyor.',
+    redAngle: 'Hazır saldırı senaryolarını API, WebSocket ya da gerçek tarayıcı üzerinden hedefe gönderir ve yanıtları toplar.',
+    blueAngle: 'Yanıtları kural/canary kontrolü ve LLM hakem ya da yerel denetçiyle değerlendirir; emin olamadığını skora katmaz, kanıtlı rapor üretir.',
+  },
+  {
     name: 'SSRF-Ghost',
     side: 'red',
     text: 'WAF/filtre atlatma teknikleriyle SSRF zafiyeti tespiti yapan çok kanallı Python aracı.',
     tags: ['Python', 'Web güvenliği', 'SSRF'],
-    problem: 'Modern uygulamalardaki URL doğrulamaları ve WAF kuralları, alternatif IP kodlamaları veya yönlendirme zincirleriyle aşılabiliyor.',
-    redAngle: 'IPv6/octal/hex adresleme, HTTP yönlendirme ve farklı port/protokol payloadları ile iç ağ erişim vektörlerini tarar.',
-    blueAngle: 'Çıkış (egress) trafiği ve metadata servisi (169.254.169.254) istekleri için sıkı allowlist ve WAF kuralı ihtiyacını doğrular.',
-    demoCmd: 'ssrf-ghost --demo',
+    problem: 'Modern uygulamalardaki URL doğrulamaları ve WAF kuralları, alternatif IP yazımlarıyla aşılabiliyor.',
+    redAngle: 'PortSwigger stok kontrolü laboratuvarı için yazıldı: /24 ağdaki adresleri decimal, hex, octal ve nip.io gibi biçimlere çevirip eşzamanlı dener.',
+    blueAngle: 'Metin eşleştiren filtrelerin neden yetmediğini gösterir: adres önce normalize edilmeli, çıkış trafiği allowlist ile sınırlanmalı.',
+    log: 'src=10.0.1.20 dest_ip=169.254.169.254 dest_port=80 uri_path=/latest/meta-data/',
+    rule: 'index=egress dest_ip=169.254.0.0/16\n| stats count by src, uri_path',
   },
   {
     name: 'google-dork-auditor',
@@ -68,9 +75,8 @@ const PROJECTS = [
     text: 'Google dork sorgularıyla hassas veri sızıntılarını tespit eden GUI/CLI OSINT denetim aracı.',
     tags: ['Python', 'OSINT', 'GUI/CLI'],
     problem: 'Arama motorları tarafından indekslenmiş unutulmuş .env, yedek veya yapılandırma dosyaları dışarıya kritik bilgi sızdırabilir.',
-    redAngle: 'Hedef alan adı üzerinde hedefli dork operatörleriyle açık indeksleri, sızan anahtarları ve panel uç noktalarını haritalar.',
-    blueAngle: 'Saldırgan gözüyle pasif yüzey taraması yaparak kurumun dışarıya sızan dosyalarını olay gerçekleşmeden temizlemesini sağlar.',
-    demoCmd: 'dork-audit',
+    redAngle: 'Hedef alan adı için hazır ya da özel dork sorguları kurar; tarayıcıda açar veya Selenium ile aratır.',
+    blueAngle: 'Sızan dosyaları kapatmak için Nginx, Apache ve Google URL kaldırma adımlarını içeren bir savunma rehberi sunar.',
   },
   {
     name: 'Stealth-TCP-SYN-Scanner',
@@ -78,9 +84,10 @@ const PROJECTS = [
     text: 'Scapy tabanlı, SYN paketleriyle çalışan gizli (stealth) port tarayıcı.',
     tags: ['Python', 'Scapy', 'Ağ keşfi'],
     problem: 'Tam TCP el sıkışması (connect scan) yapan taramalar hem yavaş kalır hem de uygulama katmanı loglarında doğrudan iz bırakır.',
-    redAngle: 'Ham paket (raw socket) ile yalnızca SYN gönderip SYN/ACK yanıtını yakalar, bağlantıyı tamamlamadan RST ile kapatır.',
-    blueAngle: 'Yarım açık (half-open) bağlantı patlamalarını IDS/SIEM üzerinde eşik ve zaman penceresi korelasyonuyla yakalamak için test üretir.',
-    demoCmd: 'syn-scan 10.0.13.37',
+    redAngle: 'Scapy ile yalnızca SYN paketi gönderir; SYN/ACK gelirse el sıkışmayı tamamlamadan RST yollar.',
+    blueAngle: 'Yarım açık (half-open) bağlantıların IDS/SIEM tarafında nasıl göründüğünü incelemek için laboratuvar trafiği üretir.',
+    log: 'src=203.0.113.10 dest=10.0.1.20 dest_port=22 flags=SYN\nsrc=203.0.113.10 dest=10.0.1.20 dest_port=80 flags=SYN',
+    rule: 'index=firewall flags=SYN\n| bin _time span=10s\n| stats dc(dest_port) AS port by _time, src\n| where port >= 5',
   },
   {
     name: 'BHP-Net-Tool',
@@ -88,9 +95,8 @@ const PROJECTS = [
     text: 'Socket programlama ve threading üzerine kurulu, eğitim amaçlı Netcat klonu.',
     tags: ['Python', 'Socket', 'Threading'],
     problem: 'Hazır ağ araçlarının bulunmadığı izole laboratuvarlarda temel TCP dinleme, dosya aktarımı ve komut kabuğu mekanizmasını anlamak.',
-    redAngle: 'Çoklu istemci bağlantısını thread havuzuyla yöneten hafif TCP istemci/sunucu ve etkileşimli kabuk mimarisi sunar.',
-    blueAngle: 'Standart dışı portlarda sürekli açık kalan outbound TCP oturumlarını ve soket anomalilerini incelemek için baz trafik üretir.',
-    demoCmd: 'bhp-net',
+    redAngle: 'Her bağlantıyı ayrı thread ile karşılayan TCP istemci/sunucu; dosya yükleme, komut çalıştırma ve etkileşimli kabuk modları var.',
+    blueAngle: 'Standart dışı portlarda sürekli açık kalan outbound TCP oturumlarını ve soket anomalilerini incelemek için laboratuvar trafiği üretir.',
   },
   {
     name: 'Log-Analayzer',
@@ -98,9 +104,10 @@ const PROJECTS = [
     text: 'Windows sistem loglarını Isolation Forest ile analiz eden anomali tespit aracı.',
     tags: ['Python', 'Isolation Forest', 'Log analizi'],
     problem: 'Statik imza kuralları, bilinen saldırı kalıplarının dışına çıkan yeni veya düşük gürültülü yetki/oturum anomalilerini kaçırabilir.',
-    redAngle: 'Sıra dışı saatlerdeki oturum açma, beklenmedik süreç zincirleri ve nadir olay frekanslarını davranışsal özelliklere dönüştürür.',
-    blueAngle: 'Gözetimsiz makine öğrenmesi (Isolation Forest) ile yüksek hacimli Windows event kayıtlarından aykırı olayları önceliklendirir.',
-    demoCmd: 'log-analyzer --sample',
+    redAngle: 'Saldırı denemelerinin Security, System ve Application loglarında bıraktığı kayıtları okur.',
+    blueAngle: 'Son 200 kayıttaki aykırı olay kimliklerini (EventID) Isolation Forest ile ayırıp CSV olarak kaydeder. Model şimdilik yalnızca EventID kullanıyor.',
+    log: 'EventID=4625 LogonType=3 TargetUserName=admin IpAddress=203.0.113.10',
+    rule: 'index=wineventlog EventCode=4625\n| bin _time span=5m\n| stats count by _time, src_ip, user\n| where count >= 10',
   },
   {
     name: 'omniverse',
@@ -108,9 +115,8 @@ const PROJECTS = [
     text: 'Dosya dönüştürücü, sıkıştırıcı, PDF birleştirici ve medya indirici (Windows, PyQt6).',
     tags: ['Python', 'PyQt6', 'Masaüstü'],
     problem: 'Günlük dosya, PDF ve medya işlemleri için güvenilmez çevrimiçi web servislerine dosya yüklemek gizlilik riski oluşturur.',
-    redAngle: 'Yerel çalışma sayesinde hassas dokümanların üçüncü parti sunuculara sızma yüzeyini ortadan kaldırır.',
-    blueAngle: 'PyQt6 masaüstü arayüzü altında ffmpeg/PDF araçlarını tek çatı altında toplayarak güvenli çevrimdışı iş akışı sağlar.',
-    demoCmd: 'omniverse',
+    redAngle: 'Dosyalar bilgisayarda işlendiği için hassas belgeler üçüncü taraf sunuculara yüklenmez.',
+    blueAngle: 'Dönüştürme, sıkıştırma ve PDF birleştirme yerelde yapılır; yalnızca medya indirici internete bağlanır.',
   },
 ];
 
@@ -118,7 +124,7 @@ const TERMINALS = [
   {
     id: 't1',
     title: `${P.user}@${P.host}: ~`,
-    pos: 'left-[3%] right-[3%] top-[52%] max-sm:max-h-[42%] sm:left-auto sm:right-[3%] sm:top-[11%] sm:w-[35%]',
+    pos: 'left-[3%] right-[3%] top-[52%] max-sm:max-h-[42%] sm:left-auto sm:right-[2%] sm:top-[max(44px,6%)] sm:w-[34%] sm:max-h-[calc(49%-max(44px,6%)-14px)]',
     script: [
       { cmd: 'whoami' },
       { out: 'Emin Onur Tuğran — Yazılım Mühendisliği 3. sınıf' },
@@ -126,12 +132,12 @@ const TERMINALS = [
       { out: 'Purple Team — saldırıyı anlayan, savunmayı kuran.' },
       { out: 'Thinks like an attacker, builds like a defender.', dim: true },
       { cmd: 'ls ~/projeler' },
-      { out: 'SSRF-Ghost/  google-dork-auditor/  Stealth-TCP-SYN-Scanner/', tone: 'text-[#8ab4ff]' },
-      { out: 'BHP-Net-Tool/  Log-Analayzer/  omniverse/', tone: 'text-[#8ab4ff]' },
+      { out: PROJECTS.map((p) => `${p.name}/`).join('  '), tone: 'text-[#8ab4ff]' },
       { cmd: 'cat yetkinlikler.txt' },
-      { out: 'red    → Metasploit, Burp Suite, Nmap, SQLMap, Hydra', tone: 'text-[#ff8a8a]' },
-      { out: 'blue   → Splunk, olay müdahalesi, log analizi, DFIR', tone: 'text-[#8ab4ff]' },
+      { out: 'red    → Metasploit, Burp Suite, Nmap, SQLMap, Gobuster, John', tone: 'text-[#ff8a8a]' },
+      { out: 'blue   → Wireshark, Tcpdump, log analizi', tone: 'text-[#8ab4ff]' },
       { out: 'purple → Cyber Kill Chain, saldırı → tespit döngüsü', tone: 'text-[#c4a1ff]' },
+      { out: 'öğreniyorum → Splunk, Active Directory, PowerShell, DFIR, Hydra', dim: true },
       { cmd: 'echo $GITHUB' },
       { out: 'github.com/OnurTugran' },
     ],
@@ -139,7 +145,7 @@ const TERMINALS = [
   {
     id: 't2',
     title: `${P.user}@${P.host}: ~/tarama`,
-    pos: 'left-[4%] right-[7%] top-[59%] sm:left-auto sm:right-[5%] sm:top-[44%] sm:w-[37%]',
+    pos: 'left-[3%] right-[3%] top-10 max-sm:max-h-[42%] sm:left-auto sm:right-[2%] sm:top-[49%] sm:w-[34%] sm:max-h-[calc(51%-120px)]',
     script: [
       { cmd: `nmap -sV ${P.domain}` },
       { out: `Nmap scan report for ${P.domain}`, dim: true },
@@ -150,18 +156,6 @@ const TERMINALS = [
       ...(P.cv ? [{ port: '8443/tcp', tab: 'cv' }] : []),
       { port: '8080/tcp', tab: 'iletisim' },
       { out: '# bir porta tıkla → ilgili sekme açılır', dim: true },
-    ],
-  },
-  {
-    id: 't3',
-    title: `${P.user}@${P.host}: ~/lab`,
-    pos: 'left-[2%] right-[12%] top-[69%] sm:left-[38%] sm:right-auto sm:top-auto sm:bottom-[4%] sm:w-[36%]',
-    script: [
-      { cmd: './purple-loop.sh' },
-      { out: '[red]    saldırı senaryosu çalıştırıldı', tone: 'text-[#ff8a8a]' },
-      { out: '[blue]   alarm üretildi, kural güncellendi', tone: 'text-[#8ab4ff]' },
-      { out: '[purple] boşluk kapandı — döngü yeniden başlıyor', tone: 'text-[#c4a1ff]' },
-      { out: '# t1 terminalinde "help" yaz veya ~/.auth.log incele', dim: true },
     ],
   },
 ];
@@ -245,27 +239,6 @@ export const Icon = {
     <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
       <path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0" />
       <circle cx="12" cy="19" r="0.8" fill="currentColor" />
-    </svg>
-  ),
-  shield: (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
-      <path d="M12 3 4.5 6.5v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6.5L12 3Z" />
-      <path d="m9.5 12.2 1.7 1.8 3.5-3.8" strokeLinecap="round" />
-    </svg>
-  ),
-  network: (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
-      <circle cx="5.5" cy="12" r="2.2" />
-      <circle cx="18.5" cy="6.5" r="2.2" />
-      <circle cx="18.5" cy="17.5" r="2.2" />
-      <path d="m7.5 11 8.8-3.8M7.5 13l8.8 3.8" />
-    </svg>
-  ),
-  cpu: (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
-      <rect x="6" y="6" width="12" height="12" rx="2" />
-      <rect x="9.5" y="9.5" width="5" height="5" rx="0.8" />
-      <path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" strokeLinecap="round" />
     </svg>
   ),
 };
@@ -366,7 +339,7 @@ function LockScreen({ theme, onUnlock }) {
           <p className="mt-4 font-mono text-sm font-bold text-white">
             {P.user}@{P.host}
           </p>
-          <p className="mt-1 font-mono text-[10px] tracking-[0.16em] text-white/45">SESSION LOCKED · LEAST PRIVILEGE</p>
+          <p className="mt-1 font-mono text-[11px] tracking-[0.16em] text-white/65">SESSION LOCKED · LEAST PRIVILEGE</p>
           <button
             type="button"
             onClick={() => {
@@ -379,7 +352,7 @@ function LockScreen({ theme, onUnlock }) {
             <span>Oturumu Aç</span>
             <span aria-hidden="true">→</span>
           </button>
-          <p className="mt-3 font-mono text-[10px] text-white/40">Enter veya Space tuşuyla da açılabilir</p>
+          <p className="mt-3 font-mono text-[11px] text-white/65">Enter veya Space tuşuyla da açılabilir</p>
         </div>
       </div>
     </div>
@@ -402,28 +375,24 @@ function clampWinOffset(el, cur, nx, ny) {
 }
 
 // ─── Pencere çerçevesi: başlık çubuğundan sürüklenir, küçültülür/büyütülür, tıklanınca öne gelir ───
-function Win({ id, ws, active, onFocus, className, closed, minimized, maximized, onMinimize, onToggleMax, onClose, bar, children, label }) {
+function Win({ id, active, onFocus, className, closed, minimized, maximized, onMinimize, onToggleMax, onClose, bar, children, label }) {
   const ref = useRef(null);
   const off = useRef({ x: 0, y: 0 });
   const dragCleanupRef = useRef(null);
   const hidden = closed || minimized;
 
-  // Aynı çalışma alanında kapalı/küçültülmüş → açık geçişinde hafifçe büyüyerek belirir;
-  // çalışma alanı değişiminde z-order ve animasyon bozulmaz.
+  // Kapalı/küçültülmüş → açık geçişinde hafifçe büyüyerek belirir.
   const prevHidden = useRef(hidden);
-  const prevWs = useRef(ws);
   useEffect(() => {
     const wasHidden = prevHidden.current;
-    const sameWs = prevWs.current === ws;
     prevHidden.current = hidden;
-    prevWs.current = ws;
-    if (!wasHidden || hidden || !sameWs || !ref.current) return;
+    if (!wasHidden || hidden || !ref.current) return;
     gsap.fromTo(
       ref.current,
       { autoAlpha: 0, scale: 0.95, y: 12 },
       { autoAlpha: 1, scale: 1, y: 0, duration: 0.35, ease: 'back.out(1.4)', clearProps: 'transform' },
     );
-  }, [hidden, ws]);
+  }, [hidden]);
 
   useEffect(() => {
     if (!ref.current) return;
@@ -447,7 +416,7 @@ function Win({ id, ws, active, onFocus, className, closed, minimized, maximized,
   }, [maximized]);
 
   const startDrag = (e) => {
-    if (maximized || e.button !== 0 || e.pointerType === 'touch' || e.target.closest('button, a, input')) return;
+    if (maximized || e.button !== 0 || e.target.closest('button, a, input, [role=tablist]')) return;
     const el = ref.current;
     if (!el) return;
     dragCleanupRef.current?.();
@@ -491,11 +460,10 @@ function Win({ id, ws, active, onFocus, className, closed, minimized, maximized,
         bringToFront(ref.current);
         onFocus?.(id);
       }}
-      className={`absolute flex flex-col overflow-hidden rounded-lg border bg-[#12141c]/95 backdrop-blur transition-[border-color,box-shadow] duration-200 ${
-        active
-          ? 'k-win-active'
-          : 'border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_24px_60px_-12px_rgba(0,0,0,0.75)]'
-      } ${hidden ? 'hidden' : ''} ${maximized ? 'left-2 right-2 top-10 bottom-2' : className}`}
+      className={`absolute flex flex-col overflow-hidden rounded-lg border bg-[#12141c]/95 backdrop-blur transition-[border-color,box-shadow] duration-200 ${active
+        ? 'k-win-active'
+        : 'border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_24px_60px_-12px_rgba(0,0,0,0.75)]'
+        } ${hidden ? 'hidden' : ''} ${maximized ? 'inset-x-0 top-8 bottom-0 sm:left-2 sm:right-2 sm:top-10 sm:bottom-2' : className}`}
     >
       <div
         onPointerDown={startDrag}
@@ -506,9 +474,8 @@ function Win({ id, ws, active, onFocus, className, closed, minimized, maximized,
         onDoubleClick={(e) => {
           if (!e.target.closest('button, a, input')) onToggleMax?.();
         }}
-        className={`k-win-bar-sheen flex shrink-0 select-none items-center gap-2 bg-[#1b1e27] pl-3 pr-1.5 ${
-          active ? 'border-b border-white/10' : ''
-        } ${maximized ? '' : 'sm:cursor-grab'}`}
+        className={`k-win-bar-sheen touch-none flex shrink-0 select-none items-center gap-2 bg-[#1b1e27] pl-6 sm:pl-3 pr-1.5 ${active ? 'border-b border-white/10' : ''
+          } ${maximized ? '' : 'sm:cursor-grab'}`}
       >
         <div className="min-w-0 flex-1">{bar}</div>
         <div className="flex items-center gap-1 text-white/55">
@@ -579,12 +546,6 @@ const TERM_COMMANDS = [
   'open yetkinlikler',
   'open iletisim',
   'nmap onurtugran.local',
-  'ssrf-ghost --demo',
-  'syn-scan 10.0.13.37',
-  'log-analyzer --sample',
-  'dork-audit',
-  'bhp-net',
-  'omniverse',
 ];
 
 const KALI_ASCII = [
@@ -609,7 +570,30 @@ function decodeBase64Safe(str) {
   }
 }
 
-function Prompt({ children }) {
+function CopyCommand({ command }) {
+  const [status, setStatus] = useState('');
+  useEffect(() => {
+    if (!status) return;
+    const timer = setTimeout(() => setStatus(''), 1800);
+    return () => clearTimeout(timer);
+  }, [status]);
+  return (
+    <button type="button" className="float-right ml-2 px-1 text-[11px] text-white/65 hover:text-white"
+      onClick={async (event) => {
+        event.stopPropagation();
+        try {
+          await navigator.clipboard.writeText(command);
+          setStatus('Kopyalandı');
+        } catch {
+          setStatus('Kopyalanamadı');
+        }
+      }}>
+      <span aria-live="polite">{status || 'Kopyala'}</span>
+    </button>
+  );
+}
+
+function Prompt({ children, directory = '~' }) {
   return (
     <>
       <div className="whitespace-pre">
@@ -618,7 +602,7 @@ function Prompt({ children }) {
           {P.user}㉿{P.host}
         </span>
         <span className="text-[#5fb87a]">)-[</span>
-        <span className="font-bold text-white">~</span>
+        <span className="font-bold text-white">{directory}</span>
         <span className="text-[#5fb87a]">]</span>
       </div>
       <div className="whitespace-pre">
@@ -632,7 +616,6 @@ function Prompt({ children }) {
 
 function Terminal({
   t,
-  ws,
   active,
   onFocus,
   closed,
@@ -647,6 +630,7 @@ function Terminal({
   onTriggerGlitch,
 }) {
   const interactive = t.id === 't1';
+  const directory = t.title.split(': ')[1];
   const [history, setHistory] = useState([]);
   const [clearedBase, setClearedBase] = useState(false);
   const [input, setInput] = useState('');
@@ -655,6 +639,10 @@ function Terminal({
   const bodyRef = useRef(null);
   const inputRef = useRef(null);
   const lastSeqRef = useRef(0);
+  const lastEntry = history.at(-1);
+  const unknown = lastEntry?.lines.some((line) => line.out?.startsWith('zsh: komut bulunamadı:'));
+  const prefix = unknown ? lastEntry.cmd.trim().toLowerCase().slice(0, 2) : '';
+  const suggestion = prefix && TERM_COMMANDS.find((cmd) => cmd.startsWith(prefix));
 
   const runCommand = (raw, silent = false) => {
     const trimmed = raw.trim();
@@ -684,7 +672,6 @@ function Terminal({
       lines.push({ out: 'Kullanılabilir komutlar:', tone: 'text-white' });
       lines.push({ out: '  sistem/özet  : neofetch, whoami, id, uname -a, ls, ls -la, cat <dosya>, grep <desen> .auth.log, base64 -d <kod>' });
       lines.push({ out: '  navigasyon   : open <hakkimda|projeler|yetkinlikler|iletisim>, nmap onurtugran.local' });
-      lines.push({ out: '  araç demoları: ssrf-ghost --demo, syn-scan 10.0.13.37, log-analyzer --sample, dork-audit, bhp-net, omniverse', tone: 'text-[#c4a1ff]' });
       lines.push({ out: '  mini-ctf     : ~/.auth.log içindeki gizli tokeni çözüp "submit FLAG{...}" ile bildir', tone: 'text-[#6effbe]' });
     } else if (low === 'neofetch' || low === 'fastfetch') {
       lines.push({ neofetch: true });
@@ -709,9 +696,10 @@ function Terminal({
     } else if (low === 'cat rol.txt') {
       lines.push({ out: 'Purple Team — saldırıyı anlayan, savunmayı kuran.' });
     } else if (low === 'cat yetkinlikler.txt') {
-      lines.push({ out: 'red    → Metasploit, Burp Suite, Nmap, SQLMap, Hydra', tone: 'text-[#ff8a8a]' });
-      lines.push({ out: 'blue   → Splunk, olay müdahalesi, log analizi, DFIR', tone: 'text-[#8ab4ff]' });
+      lines.push({ out: 'red    → Metasploit, Burp Suite, Nmap, SQLMap, Gobuster, John', tone: 'text-[#ff8a8a]' });
+      lines.push({ out: 'blue   → Wireshark, Tcpdump, log analizi', tone: 'text-[#8ab4ff]' });
       lines.push({ out: 'purple → Cyber Kill Chain, saldırı → tespit döngüsü', tone: 'text-[#c4a1ff]' });
+      lines.push({ out: 'öğreniyorum → Splunk, Active Directory, PowerShell, DFIR, Hydra', dim: true });
     } else if (low === 'cat .notes') {
       lines.push({ out: '# CRT-01 uyarısı için: grep CRT-01 .auth.log → base64 -d <token> → submit <FLAG>', tone: 'text-[#c4a1ff]' });
     } else if (low === 'cat .auth.log' || low === 'cat ~/.auth.log') {
@@ -767,29 +755,6 @@ function Terminal({
       lines.push({ port: '443/tcp ', tab: 'yetkinlikler' });
       if (P.cv) lines.push({ port: '8443/tcp', tab: 'cv' });
       lines.push({ port: '8080/tcp', tab: 'iletisim' });
-    } else if (low.startsWith('ssrf-ghost')) {
-      lines.push({ out: '[SSRF-Ghost] 4 WAF bypass vektörü test ediliyor...', tone: 'text-[#c4a1ff]' });
-      lines.push({ out: '  ↳ http://0251.0376.0251.0376/latest/meta-data  [BYPASS 200 OK]', tone: 'text-[#ff8a8a]' });
-      lines.push({ out: '[BLUE] Öneri: IP normalizasyonu sonrası egress allowlist uygula.', tone: 'text-[#8ab4ff]' });
-    } else if (low.startsWith('syn-scan')) {
-      lines.push({ out: '[SYN-Scanner] Raw socket stealth scan → 10.0.13.37', tone: 'text-[#ff8a8a]' });
-      lines.push({ out: '  22/tcp  SYN/ACK → open   (RST sent, tam el sıkışma yok)' });
-      lines.push({ out: '  443/tcp SYN/ACK → open   (RST sent)' });
-      lines.push({ out: '[BLUE] SIEM korelasyon kuralı: 5 sn içinde >20 half-open SYN.', tone: 'text-[#8ab4ff]' });
-    } else if (low.startsWith('log-analyzer')) {
-      lines.push({ out: '[Log-Analayzer] Isolation Forest (n_estimators=100) Security.evtx taranıyor...', tone: 'text-[#8ab4ff]' });
-      lines.push({ out: '  [!] EventID 4625/4672 skor=-0.78 (saat 03:14 sıra dışı yetki yükseltme)', tone: 'text-[#ff8a8a]' });
-      lines.push({ out: '[OK] 4.210 olay arasından 2 kritik anomali izole edildi.', tone: 'text-[#6effbe]' });
-    } else if (low.startsWith('dork-audit')) {
-      lines.push({ out: '[Dork-Auditor] Pasif OSINT yüzeyi taranıyor...', tone: 'text-[#c4a1ff]' });
-      lines.push({ out: '  [!] filetype:env "DB_PASSWORD"  → 1 açık indeks adayı tespit edildi', tone: 'text-[#ff8a8a]' });
-      lines.push({ out: '[PURPLE] Kapatma: robots/web-root erişim kısıtı önerildi.', tone: 'text-[#8ab4ff]' });
-    } else if (low.startsWith('bhp-net')) {
-      lines.push({ out: '[BHP-Net] Threaded TCP dinleyici başlatıldı 0.0.0.0:4444', tone: 'text-[#ff8a8a]' });
-      lines.push({ out: '  [+] Lab bağlantısı kuruldu → etkileşimli kabuk hazır' });
-    } else if (low.startsWith('omniverse')) {
-      lines.push({ out: '[omniverse] Yerel çevrimdışı mod — harici bulut yüklemesi yok', tone: 'text-[#6effbe]' });
-      lines.push({ out: '  [✓] PDF birleştirme & medya sıkıştırma hattı hazır (PyQt6)' });
     } else {
       lines.push({ out: `zsh: komut bulunamadı: ${trimmed.split(/\s+/)[0]} ("help" yaz)`, tone: 'text-[#ff8a8a]' });
     }
@@ -807,7 +772,7 @@ function Terminal({
   useEffect(() => {
     if (!interactive || !bodyRef.current) return;
     bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
-  }, [history, clearedBase, interactive]);
+  }, [history, clearedBase, interactive, closed, minimized]);
 
   const onSubmit = (e) => {
     e.preventDefault();
@@ -846,7 +811,6 @@ function Terminal({
   return (
     <Win
       id={t.id}
-      ws={ws}
       active={active}
       onFocus={onFocus}
       label={`Terminal: ${t.title}`}
@@ -856,7 +820,7 @@ function Terminal({
       onMinimize={onMinimize}
       onToggleMax={onToggleMax}
       onClose={onClose}
-      className={`max-h-[30%] sm:max-h-[44%] ${t.pos}`}
+      className={t.pos}
       bar={<p className="truncate py-1.5 text-center font-mono text-[11px] text-white/55">{t.title}</p>}
     >
       {/* Kaydırılabilir gövde: eski satırlar için yukarı kaydırılabilir; yeni satırlar altta. */}
@@ -864,7 +828,7 @@ function Terminal({
         ref={bodyRef}
         data-term-body
         onClick={() => interactive && inputRef.current?.focus({ preventScroll: true })}
-        className="k-scroll min-h-0 flex-1 overflow-y-auto px-3 py-2.5 font-mono text-[10.5px] leading-[1.55] text-white/85 sm:text-[12px]"
+        className="k-scroll min-h-0 flex-1 overflow-y-auto px-3 py-2.5 font-mono text-[12px] leading-[1.55] text-white/85 [overflow-wrap:anywhere] sm:text-[13px]"
       >
         <div className="flex min-h-full flex-col justify-end">
           {!clearedBase &&
@@ -872,7 +836,7 @@ function Terminal({
               if (s.cmd)
                 return (
                   <div key={i} data-line className={i ? 'mt-1.5' : ''}>
-                    <Prompt>
+                    <Prompt directory={directory}>
                       <span data-type className="k-type">
                         {s.cmd}
                       </span>
@@ -904,15 +868,16 @@ function Terminal({
 
           {interactive &&
             history.map((entry, idx) => (
-              <div key={idx} className="mt-1.5">
-                <Prompt>
-                  <span>{entry.cmd}</span>
+              <div key={idx} className="mt-2 border-t border-white/10 pt-2">
+                <CopyCommand command={entry.cmd} />
+                <Prompt directory={directory}>
+                  <span className="whitespace-pre-wrap break-all text-white">{entry.cmd}</span>
                 </Prompt>
                 {entry.lines.map((ln, j) =>
                   ln.neofetch ? (
-                    <div key={j} className="my-2 grid gap-3 rounded border border-white/10 bg-white/[0.02] p-2.5 sm:grid-cols-[auto_1fr]">
-                      <pre className="leading-[1.2] text-[#6f9cff]">{KALI_ASCII.join('\n')}</pre>
-                      <div className="space-y-0.5 text-[10.5px] sm:text-[11px]">
+                    <div key={j} className="my-2 grid min-w-0 grid-cols-1 gap-3 rounded border border-white/10 bg-white/[0.02] p-2.5 min-[1400px]:grid-cols-[auto_minmax(0,1fr)]">
+                      <pre className="min-w-0 whitespace-pre-wrap leading-[1.2] text-[#6f9cff]">{KALI_ASCII.join('\n')}</pre>
+                      <div className="min-w-0 space-y-0.5">
                         <p className="font-bold text-[#6effbe]">
                           {P.user}@{P.host}
                         </p>
@@ -970,9 +935,15 @@ function Terminal({
             ))}
 
           {interactive ? (
-            <div data-term-input className="mt-2">
+            <div data-term-input className="mt-2 border-t border-white/10 pt-2">
+              {unknown && (
+                <button type="button" className="mb-1 text-[#c4a1ff] hover:underline"
+                  onClick={() => setInput(suggestion || 'help')}>
+                  {suggestion ? 'Bunu mu demek istedin?' : 'Komutları listele'} → {suggestion || 'help'}
+                </button>
+              )}
               <div className="mb-1.5 flex flex-wrap gap-1" onClick={(e) => e.stopPropagation()}>
-                {['help', 'neofetch', 'ls -la', 'cat .auth.log', 'ssrf-ghost --demo'].map((chip) => (
+                {['help', 'neofetch', 'ls -la', 'cat .auth.log', 'open projeler'].map((chip) => (
                   <button
                     key={chip}
                     type="button"
@@ -980,14 +951,14 @@ function Terminal({
                       runCommand(chip);
                       inputRef.current?.focus({ preventScroll: true });
                     }}
-                    className="rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-white/60 transition hover:border-[#a78bfa]/50 hover:bg-white/10 hover:text-white"
+                    className="rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[11px] text-white/80 transition hover:border-[#a78bfa]/50 hover:bg-white/10 hover:text-white"
                   >
                     {chip}
                   </button>
                 ))}
               </div>
               <form onSubmit={onSubmit}>
-                <Prompt>
+                <Prompt directory={directory}>
                   <input
                     ref={inputRef}
                     type="text"
@@ -1005,7 +976,7 @@ function Terminal({
             </div>
           ) : (
             <div className="mt-1.5">
-              <Prompt>
+              <Prompt directory={directory}>
                 <span className="k-cursor" aria-hidden="true" />
               </Prompt>
             </div>
@@ -1018,7 +989,7 @@ function Terminal({
 
 // ─── Tarayıcı sekmelerinin içerikleri ───
 const Label = ({ children }) => (
-  <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-white/45">{children}</p>
+  <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-white/65">{children}</p>
 );
 
 const SIDE = {
@@ -1027,6 +998,14 @@ const SIDE = {
   purple: { label: 'purple', tone: 'text-[#c4a1ff]' },
   tool: { label: 'araç', tone: 'text-white/55' },
 };
+
+function ProjectTags({ tags }) {
+  return (
+    <ul className="mt-3 flex flex-wrap gap-1.5 font-mono text-[11px] text-white/75">
+      {tags.map((tag) => <li key={tag} className="rounded border border-white/10 bg-white/[0.035] px-1.5 py-0.5">{tag}</li>)}
+    </ul>
+  );
+}
 
 const ExtLink = ({ href, children, className = '' }) => (
   <a
@@ -1039,7 +1018,7 @@ const ExtLink = ({ href, children, className = '' }) => (
   </a>
 );
 
-function TabContent({ id, selectedProject, onSelectProject, filter, setFilter, onRunDemo }) {
+function TabContent({ id, selectedProject, onSelectProject, filter, setFilter }) {
   const [copied, setCopied] = useState(false);
 
   const copyEmail = () => {
@@ -1048,30 +1027,38 @@ function TabContent({ id, selectedProject, onSelectProject, filter, setFilter, o
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
       },
-      () => {},
+      () => { },
     );
   };
 
   if (id === 'hakkimda')
     return (
       <div className="space-y-5">
-        <Label>~/hakkimda</Label>
-        <h2 className="font-serif text-4xl leading-none text-white sm:text-5xl">{P.name}</h2>
+        <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
+          <Label>Profil</Label>
+          <span className="font-mono text-xs text-[#c4a1ff]">{P.user}@{P.host}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h2 className="font-serif text-4xl leading-none text-white sm:text-5xl">{P.name}</h2>
+          <span className="rounded-full border border-[#a78bfa]/40 bg-[#a78bfa]/10 px-3 py-1 font-mono text-[11px] text-[#d9c8ff]">Staja açık</span>
+        </div>
         <p className="max-w-prose text-sm leading-relaxed text-white/70 sm:text-[15px]">
           Siber güvenlik süreçleri, ağ altyapıları ve defansif (Blue Team/SOC) temellere odaklanan bir Yazılım Mühendisliği
           öğrencisiyim. Python ve C++ ile kendi ağ analiz araçlarımı geliştiriyor; Burp Suite ve PortSwigger
           laboratuvarlarında web mimarisini ve zafiyetlerini uygulamalı çalışıyorum. Saldırı tarafını anlamak, savunmayı
           daha iyi kurmak için.
         </p>
-        <dl className="grid gap-px overflow-hidden rounded-md border border-white/10 bg-white/10 text-sm sm:grid-cols-3">
+        <dl className="divide-y divide-white/10 border-y border-white/10 text-sm">
           {[
+            ['Hedef pozisyon', 'SOC / Güvenlik ekibi stajyeri'],
             ['Odak', 'Blue Team / SOC, ağ ve web güvenliği'],
             ['Eğitim', 'İstanbul Sabahattin Zaim Üniv. — Yazılım Müh. (3. sınıf)'],
-            ['Durum', 'Güvenlik ekibinde staj arıyorum'],
+            ['Konum', 'İstanbul'],
+            ['Diller', 'İngilizce B2 · İspanyolca A1'],
           ].map(([k, v]) => (
-            <div key={k} className="bg-[#0f121a] p-3">
-              <dt className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/45">{k}</dt>
-              <dd className="mt-1 text-white/80">{v}</dd>
+            <div key={k} className="grid grid-cols-[7rem_minmax(0,1fr)] items-baseline gap-2 py-2.5 sm:grid-cols-[9rem_minmax(0,1fr)]">
+              <dt className="font-mono text-[11px] text-white/65">{k}</dt>
+              <dd className={k === 'Hedef pozisyon' ? 'text-[#c4a1ff]' : 'text-white/90'}>{v}</dd>
             </div>
           ))}
         </dl>
@@ -1082,7 +1069,11 @@ function TabContent({ id, selectedProject, onSelectProject, filter, setFilter, o
             <li>Huawei ICT Akademi — Yapay Zeka, Bulut Bilişim, IoT, 5G, Veri Bilimi · Ağu 2025</li>
           </ul>
         </div>
-        <p className="font-mono text-[11px] text-white/45">Diller: İngilizce B2 · İspanyolca A1 · Konum: İstanbul</p>
+        <div className="flex flex-wrap gap-x-6 font-mono text-xs text-[#c4a1ff]">
+          <ExtLink href={P.linkedin}>LinkedIn ↗</ExtLink>
+          <ExtLink href={P.github}>GitHub ↗</ExtLink>
+          <a className="underline underline-offset-4" href={`mailto:${P.email}`}>E-posta ↗</a>
+        </div>
       </div>
     );
 
@@ -1099,7 +1090,7 @@ function TabContent({ id, selectedProject, onSelectProject, filter, setFilter, o
             >
               ← Projelere Dön
             </button>
-            <span className={`font-mono text-[10px] uppercase tracking-[0.2em] ${SIDE[proj.side].tone}`}>
+            <span className={`font-mono text-[11px] uppercase tracking-[0.2em] ${SIDE[proj.side].tone}`}>
               {SIDE[proj.side].label}
             </span>
           </div>
@@ -1109,36 +1100,47 @@ function TabContent({ id, selectedProject, onSelectProject, filter, setFilter, o
           </div>
 
           <div>
-            <h2 className="font-mono text-2xl text-white sm:text-3xl">{proj.name}</h2>
+            <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.2em] text-white/65">Teknik rapor</p>
+            <h2 className="break-words font-mono text-xl text-white sm:text-2xl">{proj.name}</h2>
             <p className="mt-2 text-sm leading-relaxed text-white/75">{proj.text}</p>
-            <p className="mt-2 font-mono text-[11px] text-[#c4a1ff]/85">{proj.tags.join(' · ')}</p>
+            <ProjectTags tags={proj.tags} />
           </div>
 
           <div className="space-y-2.5 text-sm">
             <div className="rounded-md border border-white/10 bg-[#0f121a] p-3.5">
-              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/45">Problem</p>
+              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-white/65">01 / Problem</p>
               <p className="mt-1.5 leading-relaxed text-white/75">{proj.problem}</p>
             </div>
-            <div className="grid gap-2.5 sm:grid-cols-2">
+            <div className="grid gap-2.5 lg:grid-cols-2">
               <div className="rounded-md border border-white/10 bg-[#0f121a] p-3.5">
-                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#ff8a8a]">Saldırı / Red Açısı</p>
+                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#ff8a8a]">02 / Saldırı senaryosu</p>
                 <p className="mt-1.5 leading-relaxed text-white/75">{proj.redAngle}</p>
               </div>
               <div className="rounded-md border border-white/10 bg-[#0f121a] p-3.5">
-                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#8ab4ff]">Savunma / Blue Açısı</p>
+                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#8ab4ff]">03 / Savunma yaklaşımı</p>
                 <p className="mt-1.5 leading-relaxed text-white/75">{proj.blueAngle}</p>
               </div>
             </div>
+            <ProjectDemo name={proj.name} />
+            {proj.rule && (
+              <div className="rounded-md border border-white/10 bg-[#0f121a] p-3.5">
+                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#8ab4ff]">SOC&apos;ta nasıl yakalanır?</p>
+                {[
+                  ['Logda görünen', proj.log],
+                  ['Örnek Splunk sorgusu', proj.rule],
+                ].map(([k, v]) => (
+                  <div key={k} className="mt-2.5">
+                    <p className="text-white/75">{k}</p>
+                    <pre className="mt-1 whitespace-pre-wrap break-words rounded bg-white/[0.05] px-3 py-2 font-mono text-[11px] leading-relaxed text-white/85 sm:text-xs">
+                      {v}
+                    </pre>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() => onRunDemo(proj.demoCmd)}
-              className="inline-flex items-center gap-2 rounded-md border border-[#a78bfa]/40 bg-[#a78bfa]/15 px-3.5 py-2 font-mono text-xs text-[#e3d4ff] transition hover:bg-[#a78bfa]/25 hover:text-white"
-            >
-              Terminalde Çalıştır <span aria-hidden="true">▶</span>
-            </button>
             <ExtLink href={REPO(proj.name)} className="font-mono text-xs text-white/75">
               GitHub&apos;da Gör ↗
             </ExtLink>
@@ -1151,7 +1153,7 @@ function TabContent({ id, selectedProject, onSelectProject, filter, setFilter, o
     return (
       <div className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-4">
-          <Label>~/projeler</Label>
+          <Label>Güvenlik projeleri</Label>
           <ExtLink href={P.github} className="font-mono text-[11px] text-white/55">
             github.com/OnurTugran ↗
           </ExtLink>
@@ -1169,11 +1171,10 @@ function TabContent({ id, selectedProject, onSelectProject, filter, setFilter, o
               type="button"
               onClick={() => setFilter(k)}
               aria-pressed={filter === k}
-              className={`rounded-full border px-2.5 py-0.5 transition ${
-                filter === k
-                  ? 'border-[var(--k-accent,#a78bfa)]/60 bg-[var(--k-accent,#a78bfa)]/20 text-white'
-                  : 'border-white/10 bg-white/[0.03] text-white/55 hover:border-white/25 hover:text-white/85'
-              }`}
+              className={`rounded-full border px-2.5 py-0.5 transition ${filter === k
+                ? 'border-[var(--k-accent,#a78bfa)]/60 bg-[var(--k-accent,#a78bfa)]/20 text-white'
+                : 'border-white/10 bg-white/[0.03] text-white/55 hover:border-white/25 hover:text-white/85'
+                }`}
             >
               {lbl}
             </button>
@@ -1181,10 +1182,8 @@ function TabContent({ id, selectedProject, onSelectProject, filter, setFilter, o
         </div>
         <div className="grid gap-3 lg:grid-cols-2">
           {visible.map((p) => (
-            <button
+            <article
               key={p.name}
-              type="button"
-              onClick={() => onSelectProject(p.name)}
               onPointerMove={(e) => {
                 if (e.pointerType !== 'mouse') return;
                 const r = e.currentTarget.getBoundingClientRect();
@@ -1201,20 +1200,28 @@ function TabContent({ id, selectedProject, onSelectProject, filter, setFilter, o
                 e.currentTarget.style.setProperty('--rx', '0deg');
                 e.currentTarget.style.setProperty('--ry', '0deg');
               }}
-              className="k-holo-card group block w-full overflow-hidden rounded-md border border-white/10 bg-[#0f121a] text-left hover:border-[var(--k-accent,#a78bfa)]/55 hover:bg-[#141826] hover:shadow-[0_0_28px_-8px_rgba(var(--k-accent-rgb,167,139,250),0.38)]"
+              className="k-holo-card group flex min-w-0 flex-col overflow-hidden rounded-md border border-white/10 bg-[#0f121a] text-left hover:border-[var(--k-accent,#a78bfa)]/55 hover:bg-[#141826] hover:shadow-[0_0_28px_-8px_rgba(var(--k-accent-rgb,167,139,250),0.38)]"
             >
+              <span aria-hidden="true" className={`h-0.5 bg-current opacity-75 ${SIDE[p.side].tone}`} />
               <div className="border-b border-white/10 bg-[#0b0e16] px-2 py-1 transition-opacity group-hover:opacity-100 sm:opacity-80">
                 <ProjectCover name={p.name} side={p.side} />
               </div>
-              <div className="p-4">
-                <div className="flex items-baseline justify-between gap-3">
-                  <h3 className="font-mono text-[15px] text-white group-hover:text-[#d9c8ff]">{p.name}</h3>
-                  <span className={`font-mono text-[10px] uppercase tracking-[0.2em] ${SIDE[p.side].tone}`}>{SIDE[p.side].label}</span>
+              <div className="flex flex-1 flex-col p-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="break-words font-mono text-[15px] text-white group-hover:text-[#d9c8ff]">{p.name}</h3>
+                  <span className={`font-mono text-[11px] uppercase tracking-[0.2em] ${SIDE[p.side].tone}`}>{SIDE[p.side].label}</span>
                 </div>
                 <p className="mt-1.5 text-sm leading-relaxed text-white/65">{p.text}</p>
-                <p className="mt-3 font-mono text-[11px] text-[#c4a1ff]/80">{p.tags.join(' · ')}</p>
+                <ProjectTags tags={p.tags} />
               </div>
-            </button>
+              <div className="flex items-center justify-between border-t border-white/10 px-4 font-mono text-xs">
+                <button type="button" onClick={() => onSelectProject(p.name)} aria-label={`${p.name} raporunu incele`}
+                  className="min-h-11 text-[#d9c8ff] after:absolute after:inset-0 hover:text-white focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[#a78bfa]">
+                  İncele →
+                </button>
+                <ExtLink href={REPO(p.name)} className="relative z-10 min-h-11 text-white/75">GitHub ↗</ExtLink>
+              </div>
+            </article>
           ))}
         </div>
       </div>
@@ -1222,64 +1229,77 @@ function TabContent({ id, selectedProject, onSelectProject, filter, setFilter, o
   }
 
   if (id === 'yetkinlikler') {
-    const SKILL_PROJECT = {
-      'Burp Suite': 'SSRF-Ghost',
-      'Web zafiyet laboratuvarları': 'SSRF-Ghost',
-      Nmap: 'Stealth-TCP-SYN-Scanner',
-      'SIEM (Splunk)': 'Log-Analayzer',
-      'Olay müdahalesi': 'Log-Analayzer',
-      'Log analizi': 'Log-Analayzer',
-      'Saldırı → tespit döngüsü': 'google-dork-auditor',
-    };
+    // [ad, nerede/nasıl, ilgili proje]
+    const SKILLS = [
+      ['Saldırı', 'text-[#ff8a8a]', [
+        ['Burp Suite', 'PortSwigger laboratuvarları', 'SSRF-Ghost'],
+        ['Nmap', 'Kendi SYN tarayıcımı da yazdım', 'Stealth-TCP-SYN-Scanner'],
+        ['Metasploit'],
+        ['SQLMap'],
+        ['Gobuster'],
+        ['John the Ripper'],
+      ]],
+      ['Ağ ve savunma', 'text-[#8ab4ff]', [
+        ['Log analizi', 'Windows logları için araç yazdım', 'Log-Analayzer'],
+        ['Wireshark'],
+        ['Tcpdump'],
+        ['Cyber Kill Chain'],
+      ]],
+      ['Öğreniyorum', 'text-[#c4a1ff]', [
+        ['Splunk', 'Başlangıç düzeyi'],
+        ['Active Directory ve PowerShell', 'Temel düzey'],
+        ['Olay müdahalesi'],
+        ['Dijital adli bilişim (DFIR)'],
+        ['Hydra', 'Mantığını biliyorum, henüz kullanmadım'],
+      ]],
+    ];
     const TECH_LINKS = {
       Diller: ['SSRF-Ghost', 'BHP-Net-Tool'],
       'Ağ & sistem': ['Stealth-TCP-SYN-Scanner'],
       'Veri & ML': ['Log-Analayzer'],
-      Araştırma: ['google-dork-auditor'],
+      Araştırma: ['llm-guard-auditor', 'google-dork-auditor'],
     };
     return (
       <div className="space-y-4">
-        <Label>~/yetkinlikler</Label>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {[
-            ['Red', 'text-[#ff8a8a]', ['Metasploit', 'Burp Suite', 'Nmap', 'SQLMap', 'Gobuster', 'Hydra', 'John the Ripper']],
-            ['Blue', 'text-[#8ab4ff]', ['SIEM (Splunk)', 'Olay müdahalesi', 'Log analizi', 'Dijital adli bilişim (DFIR)']],
-            ['Purple', 'text-[#c4a1ff]', ['Cyber Kill Chain', 'Saldırı → tespit döngüsü', 'Web zafiyet laboratuvarları']],
-          ].map(([title, tone, list]) => (
+        <Label>Yetkinlikler ve araçlar</Label>
+        <p className="text-sm text-white/70">Saldırı araçlarını sanal makinede, laboratuvar ortamında kullandım. Okla işaretliler ilgili projeyi açar.</p>
+        <div className="grid gap-3 lg:grid-cols-3">
+          {SKILLS.map(([title, tone, list]) => (
             <div key={title} className="rounded-md border border-white/10 bg-[#0f121a] p-4">
-              <h3 className={`font-mono text-xs uppercase tracking-[0.25em] ${tone}`}>{title}</h3>
-              <ul className="mt-3 space-y-1.5 text-sm text-white/70">
-                {list.map((x) => {
-                  const target = SKILL_PROJECT[x];
-                  return target ? (
-                    <li key={x}>
+              <h3 className={`border-b border-current/30 pb-2 font-mono text-xs uppercase tracking-[0.12em] ${tone}`}>{title}</h3>
+              <ul className="mt-3 space-y-2.5 text-sm text-white/85">
+                {list.map(([name, note, target]) => (
+                  <li key={name}>
+                    {target ? (
                       <button
                         type="button"
                         onClick={() => onSelectProject(target)}
                         title={`Projeyi aç: ${target}`}
-                        className="inline-flex items-center gap-1 text-left text-white/85 underline decoration-white/25 underline-offset-4 transition hover:text-[#d9c8ff] hover:decoration-[#a78bfa]"
+                        className="inline-flex items-center gap-1 text-left underline decoration-white/25 underline-offset-4 transition hover:text-[#d9c8ff] hover:decoration-[#a78bfa]"
                       >
-                        <span>{x}</span>
-                        <span className="font-mono text-[10px] text-[#c4a1ff]">↗</span>
+                        <span>{name}</span>
+                        <span aria-hidden="true" className="font-mono text-[11px] text-[#c4a1ff]">↗</span>
                       </button>
-                    </li>
-                  ) : (
-                    <li key={x}>{x}</li>
-                  );
-                })}
+                    ) : (
+                      name
+                    )}
+                    {note && <span className="block text-xs text-white/65">{note}</span>}
+                  </li>
+                ))}
               </ul>
             </div>
           ))}
         </div>
-        <dl className="divide-y divide-white/10 rounded-md border border-white/10 bg-[#0f121a] text-sm">
+        <Label>Geliştirme ve altyapı</Label>
+        <dl className="divide-y divide-white/10 border-y border-white/10 text-sm">
           {[
             ['Diller', 'Python, C++, C, SQL, HTML'],
-            ['Ağ & sistem', 'Linux CLI, Windows (Active Directory, PowerShell), Wireshark, Tcpdump, TCP/IP, OSI'],
+            ['Ağ & sistem', 'Linux CLI, Windows, TCP/IP, OSI'],
             ['Veri & ML', 'Scikit-Learn, TensorFlow'],
             ['Araştırma', 'Yapay zeka güvenliği, kriptografi temelleri, çift kullanımlı kuantum teknolojileri'],
           ].map(([k, v]) => (
             <div key={k} className="grid gap-1.5 p-3 sm:grid-cols-[120px_1fr]">
-              <dt className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/45">{k}</dt>
+              <dt className="font-mono text-[11px] uppercase tracking-[0.2em] text-white/65">{k}</dt>
               <dd className="space-y-1.5 text-white/75">
                 <p>{v}</p>
                 {TECH_LINKS[k] && (
@@ -1289,7 +1309,7 @@ function TabContent({ id, selectedProject, onSelectProject, filter, setFilter, o
                         key={projName}
                         type="button"
                         onClick={() => onSelectProject(projName)}
-                        className="inline-flex items-center gap-1 rounded border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-[#c4a1ff] transition hover:border-[#a78bfa]/50 hover:bg-[#a78bfa]/15 hover:text-white"
+                        className="inline-flex items-center gap-1 rounded border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] text-[#c4a1ff] transition hover:border-[#a78bfa]/50 hover:bg-[#a78bfa]/15 hover:text-white"
                       >
                         {projName} ↗
                       </button>
@@ -1340,7 +1360,7 @@ function TabContent({ id, selectedProject, onSelectProject, filter, setFilter, o
           .filter(([, href]) => href)
           .map(([k, href, v, canCopy]) => (
             <li key={k} className="flex items-center justify-between gap-3 p-3">
-              <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/45">{k}</span>
+              <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-white/65">{k}</span>
               <span className="flex min-w-0 items-center gap-2.5">
                 <ExtLink href={href} className="truncate text-white/80">
                   {v}
@@ -1350,7 +1370,7 @@ function TabContent({ id, selectedProject, onSelectProject, filter, setFilter, o
                     type="button"
                     onClick={copyEmail}
                     aria-label="E-posta adresini kopyala"
-                    className="shrink-0 rounded border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-[10px] text-white/75 transition hover:border-[#a78bfa]/60 hover:text-white"
+                    className="shrink-0 rounded border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-[11px] text-white/75 transition hover:border-[#a78bfa]/60 hover:text-white"
                   >
                     {copied ? '✓ Kopyalandı' : 'Kopyala'}
                   </button>
@@ -1387,7 +1407,7 @@ function TryHackMeBadge() {
     >
       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-md bg-[#212c42] font-mono text-lg font-bold text-[#9fef00]">⚑</span>
       <span className="min-w-0">
-        <span className="block font-mono text-[10px] uppercase tracking-[0.2em] text-white/45">TryHackMe</span>
+        <span className="block font-mono text-[11px] uppercase tracking-[0.2em] text-white/65">TryHackMe</span>
         <span className="block truncate text-white/85">DiSSgusted — odaları ve rozetleri gör ↗</span>
       </span>
     </a>
@@ -1402,7 +1422,6 @@ function Browser({
   forward,
   canBack,
   canForward,
-  ws,
   active,
   onFocus,
   closed,
@@ -1411,11 +1430,38 @@ function Browser({
   onMinimize,
   onToggleMax,
   onClose,
-  onRunDemo,
 }) {
   const [filter, setFilter] = useState('all');
   const [refreshTick, setRefreshTick] = useState(0);
   const tabRefs = useRef({});
+  const panelRef = useRef(null);
+  useEffect(() => {
+    panelRef.current.scrollTop = 0;
+  }, [tab, project]);
+
+  useEffect(() => {
+    const selected = tabRefs.current[tab];
+    const strip = selected.parentElement;
+    const edges = () => {
+      strip.classList.toggle('fade-left', strip.scrollLeft > 1);
+      strip.classList.toggle('fade-right', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1);
+    };
+    const align = () => {
+      if (!strip.clientWidth || window.innerWidth >= 640) return;
+      strip.style.setProperty('--tab-x', selected.offsetLeft + 'px');
+      strip.style.setProperty('--tab-width', selected.offsetWidth + 'px');
+      strip.scrollLeft = selected.offsetLeft - (strip.clientWidth - selected.offsetWidth) / 2;
+      edges();
+    };
+    const observer = new ResizeObserver(align);
+    observer.observe(strip);
+    strip.addEventListener('scroll', edges, { passive: true });
+    align();
+    return () => {
+      observer.disconnect();
+      strip.removeEventListener('scroll', edges);
+    };
+  }, [tab]);
 
   const onTabKeyDown = (e) => {
     const idx = TABS.findIndex((t) => t.id === tab);
@@ -1436,7 +1482,6 @@ function Browser({
   return (
     <Win
       id="tarayici"
-      ws={ws}
       active={active}
       onFocus={onFocus}
       label="Tarayıcı"
@@ -1446,9 +1491,9 @@ function Browser({
       onMinimize={onMinimize}
       onToggleMax={onToggleMax}
       onClose={onClose}
-      className="left-[3%] right-[3%] top-10 h-[44%] sm:right-auto sm:left-[4%] sm:top-[9%] sm:h-[80%] sm:w-[58%] md:left-[10%] md:w-[52%]"
+      className="inset-x-0 top-8 bottom-0 sm:bottom-auto sm:right-auto sm:left-[4%] sm:top-[9%] sm:h-[80%] sm:w-[58%] md:left-[10%] md:w-[52%]"
       bar={
-        <div role="tablist" aria-label="Sekmeler" onKeyDown={onTabKeyDown} className="flex items-end gap-1 overflow-x-auto pt-1.5 [scrollbar-width:none]">
+        <div role="tablist" aria-label="Sekmeler" onKeyDown={onTabKeyDown} className="portfolio-tabs flex items-end gap-1 overflow-x-auto pt-1.5 [scrollbar-width:none]">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -1463,9 +1508,8 @@ function Browser({
               aria-controls={`panel-${t.id}`}
               tabIndex={tab === t.id ? 0 : -1}
               onClick={() => navTo(t.id, null)}
-              className={`flex min-w-[84px] max-w-40 flex-1 items-center sm:min-w-0 gap-1.5 rounded-t-md px-2.5 py-1.5 text-left text-[11px] sm:text-xs ${
-                tab === t.id ? 'bg-[#12141c] text-white' : 'text-white/50 hover:bg-white/5 hover:text-white/80'
-              }`}
+              className={`flex max-sm:h-11 min-w-max max-w-40 flex-1 items-center gap-1.5 rounded-t-md px-2.5 py-1.5 text-left text-[12px] sm:text-[13px] ${tab === t.id ? 'bg-[#12141c] text-white' : 'text-white/50 hover:bg-white/5 hover:text-white/80'
+                }`}
             >
               <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${tab === t.id ? 'bg-[var(--k-accent,#a78bfa)]' : 'bg-white/30'}`} />
               <span className="truncate">{t.label}</span>
@@ -1515,7 +1559,7 @@ function Browser({
           </span>
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto bg-[#0b0d13] p-4 sm:p-8">
+      <div ref={panelRef} className="min-h-0 flex-1 overflow-auto bg-[#0b0d13] p-4 sm:p-8">
         {TABS.map((t) => (
           <div
             key={`${t.id}-${tab === t.id ? refreshTick : 0}`}
@@ -1531,177 +1575,9 @@ function Browser({
               onSelectProject={(name) => navTo('projeler', name)}
               filter={filter}
               setFilter={setFilter}
-              onRunDemo={onRunDemo}
             />
           </div>
         ))}
-      </div>
-    </Win>
-  );
-}
-
-// ─── Çalışma Alanı 2: Canlı SOC / Purple Lab penceresi ───
-const SOC_SEED = [
-  { ts: '17:10:41', side: 'red', mitre: 'T1046', msg: 'Stealth SYN burst → 10.0.13.37:22,443 (RST)', project: 'Stealth-TCP-SYN-Scanner' },
-  { ts: '17:10:48', side: 'blue', mitre: 'T1078', msg: 'Isolation Forest outlier score=-0.78 (Event 4625)', project: 'Log-Analayzer' },
-  { ts: '17:10:55', side: 'purple', mitre: 'T1190', msg: 'SSRF metadata egress test → WAF/allowlist doğrulandı', project: 'SSRF-Ghost' },
-  { ts: '17:11:02', side: 'purple', mitre: 'T1593', msg: 'Pasif dork denetimi (.env / açık indeks kontrolü)', project: 'google-dork-auditor' },
-  { ts: '17:11:09', side: 'red', mitre: 'T1059', msg: 'Outbound TCP soket oturumu :4444 (lab doğrulama)', project: 'BHP-Net-Tool' },
-];
-const SOC_POOL = [
-  { side: 'red', mitre: 'T1046', msg: 'TCP half-open tarama algılandı (38 SYN/s)', project: 'Stealth-TCP-SYN-Scanner' },
-  { side: 'blue', mitre: 'T1070', msg: 'Windows Security.evtx anomali skoru eşiği aşıldı', project: 'Log-Analayzer' },
-  { side: 'purple', mitre: 'T1190', msg: 'Octal IP SSRF payload engellendi → kural aktif', project: 'SSRF-Ghost' },
-  { side: 'blue', mitre: 'T1593', msg: 'Dork yüzey raporu güncellendi (0 kritik sızıntı)', project: 'google-dork-auditor' },
-  { side: 'red', mitre: 'T1095', msg: 'Standart dışı port TCP/4444 heartbeat yakalandı', project: 'BHP-Net-Tool' },
-  { side: 'purple', mitre: 'T1005', msg: 'Çevrimdışı dosya dönüşüm hattı doğrulandı (local)', project: 'omniverse' },
-];
-const KILL_CHAIN_PHASE = {
-  'Stealth-TCP-SYN-Scanner': 'Keşif (T1046)',
-  'google-dork-auditor': 'Keşif (T1593)',
-  'SSRF-Ghost': 'İstismar (T1190)',
-  'BHP-Net-Tool': 'C2 / Kanal (T1095)',
-  'Log-Analayzer': 'Tespit (SIEM / ML)',
-  omniverse: 'Yerel Araç',
-};
-
-function SocLab({ ws, active: isFocused, onFocus, theme, closed, minimized, maximized, onMinimize, onToggleMax, onClose, onOpenProject, onRunDemo }) {
-  const [events, setEvents] = useState(SOC_SEED);
-  const [pktRate, setPktRate] = useState(64);
-  const [alertPulse, setAlertPulse] = useState(0);
-  const tickRef = useRef(0);
-  const simTimersRef = useRef([]);
-
-  const active = ws === 2 && !closed && !minimized;
-
-  useEffect(() => {
-    if (!active) return undefined;
-    const iv = setInterval(() => {
-      const idx = tickRef.current++;
-      const tpl = SOC_POOL[idx % SOC_POOL.length];
-      const ts = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      setEvents((prev) => [...prev.slice(-13), { ...tpl, ts }]);
-      setPktRate(42 + ((idx * 19 + 23) % 76));
-    }, 1500);
-    return () => clearInterval(iv);
-  }, [active]);
-
-  useEffect(() => () => simTimersRef.current.forEach(clearTimeout), []);
-
-  const simulateAttack = () => {
-    simTimersRef.current.forEach(clearTimeout);
-    simTimersRef.current = [];
-    setAlertPulse((n) => n + 1);
-    playAlertBlip();
-    const nowTs = () => new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    const steps = [
-      { delay: 0, side: 'red', mitre: 'T1190', msg: '[SIM] SSRF-Ghost octal bypass → 169.254.169.254', project: 'SSRF-Ghost', rate: 112 },
-      { delay: 450, side: 'blue', mitre: 'T1078', msg: '[SIM] Log-Analayzer anomali yakaladı (skor -0.84)', project: 'Log-Analayzer', rate: 96 },
-      { delay: 900, side: 'purple', mitre: 'RULE++', msg: '[SIM] Egress allowlist kuralı uygulandı — açık kapandı', project: 'SSRF-Ghost', rate: 58 },
-    ];
-    steps.forEach((st) => {
-      const id = setTimeout(() => {
-        setEvents((prev) => [...prev.slice(-13), { ts: nowTs(), side: st.side, mitre: st.mitre, msg: st.msg, project: st.project }]);
-        setPktRate(st.rate);
-      }, st.delay);
-      simTimersRef.current.push(id);
-    });
-  };
-
-  return (
-    <Win
-      id="soc"
-      ws={ws}
-      active={isFocused}
-      onFocus={onFocus}
-      label="SOC / Purple Lab"
-      closed={closed}
-      minimized={minimized}
-      maximized={maximized}
-      onMinimize={onMinimize}
-      onToggleMax={onToggleMax}
-      onClose={onClose}
-      className="left-[3%] right-[3%] top-10 bottom-3 sm:left-[5%] sm:right-[5%] sm:top-[9%] sm:bottom-[5%]"
-      bar={<p className="truncate py-1.5 text-center font-mono text-[11px] text-white/55">SOC / Purple Lab — eth0 canlı telemetri</p>}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#0e111a] px-3.5 py-2 font-mono text-[11px]">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center gap-1.5 text-[#6effbe]">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-[#6effbe] shadow-[0_0_8px_#6effbe]" />
-            SENSOR: eth0 · LIVE
-          </span>
-          <span className="text-white/55">{pktRate} pkt/s</span>
-          <span className="hidden text-white/55 sm:inline">Kurallar: 6/6 aktif</span>
-        </div>
-        <button
-          type="button"
-          onClick={simulateAttack}
-          className="rounded border border-[#ff4d7d]/45 bg-[#ff4d7d]/15 px-2.5 py-1 text-[10.5px] text-[#ff9bb6] transition hover:bg-[#ff4d7d]/25 hover:text-white"
-        >
-          ⚡ Saldırı Simüle Et
-        </button>
-      </div>
-
-      <SocWaveform active={active} alertPulse={alertPulse} theme={theme} />
-
-      <div className="grid min-h-0 flex-1 divide-y divide-white/10 overflow-hidden lg:grid-cols-[1.25fr_1fr] lg:divide-x lg:divide-y-0">
-        {/* Sol: canlı tshark / SIEM tespit akışı */}
-        <div className="flex min-h-0 flex-col bg-[#0a0c12] p-3">
-          <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-white/45">Canlı Paket &amp; SIEM Akışı (tıkla → vaka)</p>
-          <div className="k-scroll min-h-0 flex-1 space-y-1 overflow-y-auto pr-1 font-mono text-[11px]">
-            {events.map((ev, i) => (
-              <button
-                key={`${ev.ts}-${i}`}
-                type="button"
-                onClick={() => onOpenProject(ev.project)}
-                className="flex w-full items-baseline gap-2 rounded border border-transparent px-2 py-1 text-left transition hover:border-white/10 hover:bg-white/[0.04]"
-              >
-                <span className="shrink-0 text-white/40">{ev.ts}</span>
-                <span
-                  className={`w-12 shrink-0 text-[10px] uppercase ${
-                    ev.side === 'red' ? 'text-[#ff8a8a]' : ev.side === 'blue' ? 'text-[#8ab4ff]' : 'text-[#c4a1ff]'
-                  }`}
-                >
-                  {ev.side}
-                </span>
-                <span className="shrink-0 rounded bg-white/[0.06] px-1 text-[10px] text-white/75">{ev.mitre}</span>
-                <span className="min-w-0 flex-1 truncate text-white/80">{ev.msg}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Sağ: Kill Chain & Araç Haritası */}
-        <div className="flex min-h-0 flex-col bg-[#0c0f17] p-3">
-          <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-white/45">Kill Chain &amp; Araç Haritası</p>
-          <div className="k-scroll min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
-            {PROJECTS.map((p) => (
-              <div key={p.name} className="rounded border border-white/10 bg-[#10141f] p-2.5">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="font-mono text-xs text-white">{p.name}</span>
-                  <span className={`font-mono text-[10px] ${SIDE[p.side].tone}`}>{KILL_CHAIN_PHASE[p.name] ?? SIDE[p.side].label}</span>
-                </div>
-                <p className="mt-1 line-clamp-1 text-[11px] text-white/55">{p.text}</p>
-                <div className="mt-2 flex gap-2 font-mono text-[10px]">
-                  <button
-                    type="button"
-                    onClick={() => onOpenProject(p.name)}
-                    className="rounded border border-white/15 bg-white/[0.04] px-2 py-0.5 text-white/80 hover:border-white/30 hover:text-white"
-                  >
-                    Vaka ↗
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onRunDemo(p.demoCmd)}
-                    className="rounded border border-[#a78bfa]/35 bg-[#a78bfa]/15 px-2 py-0.5 text-[#d9c8ff] hover:bg-[#a78bfa]/25 hover:text-white"
-                  >
-                    Demo ▶
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
       </div>
     </Win>
   );
@@ -1727,9 +1603,8 @@ function DesktopIcons({ tab, openTab, focusTerminal }) {
             type="button"
             data-icon
             onClick={it.onClick ?? (() => openTab(it.tab))}
-            className={`flex flex-col items-center gap-1 rounded-md px-1 py-2 text-center text-[11px] leading-tight transition-colors duration-300 ${
-              active ? 'bg-[#367bf0]/25 text-white ring-1 ring-[#6f9cff]/50' : 'text-white/75 hover:bg-white/10'
-            }`}
+            className={`flex flex-col items-center gap-1 rounded-md px-1 py-2 text-center text-[11px] leading-tight transition-colors duration-300 ${active ? 'bg-[#367bf0]/25 text-white ring-1 ring-[#6f9cff]/50' : 'text-white/75 hover:bg-white/10'
+              }`}
           >
             <span className={active ? 'text-[#9cc0ff]' : 'text-white/80'}>{it.icon}</span>
             <span className="max-w-full truncate [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">{it.label}</span>
@@ -1741,17 +1616,11 @@ function DesktopIcons({ tab, openTab, focusTerminal }) {
 }
 
 // ─── Ana bileşen ───
-const WINDOW_IDS = ['tarayici', 'soc', 'topology', 'hud', ...TERMINALS.map((t) => t.id)];
-const WORKSPACE_LABELS = { 1: 'Portfolyo', 2: 'SOC Lab', 3: 'Ağ Topolojisi', 4: 'Cyber HUD' };
+const WINDOW_IDS = ['tarayici', ...TERMINALS.map((t) => t.id)];
 
-const makeInitialWhere = () => {
+const makeInitialOpen = () => {
   const phone = typeof window !== 'undefined' && window.innerWidth < 640;
-  return Object.fromEntries(
-    WINDOW_IDS.map((id) => [
-      id,
-      id === 'soc' ? 2 : id === 'topology' ? 3 : id === 'hud' ? 4 : phone && id !== 'tarayici' && id !== 't1' ? undefined : 1,
-    ]),
-  );
+  return Object.fromEntries(WINDOW_IDS.map((id) => [id, !phone || id === 'tarayici']));
 };
 
 const KaliDesktop = forwardRef(function KaliDesktop(_props, ref) {
@@ -1763,8 +1632,7 @@ const KaliDesktop = forwardRef(function KaliDesktop(_props, ref) {
   const tab = curNav.tab;
   const project = curNav.project;
 
-  const [ws, setWs] = useState(1);
-  const [where, setWhere] = useState(makeInitialWhere);
+  const [opened, setOpened] = useState(makeInitialOpen);
   const [minimized, setMinimized] = useState({});
   const [maximized, setMaximized] = useState({});
   const [activeWin, setActiveWin] = useState('tarayici');
@@ -1780,10 +1648,8 @@ const KaliDesktop = forwardRef(function KaliDesktop(_props, ref) {
   const [execReq, setExecReq] = useState(null);
 
   const rootRef = useRef(null);
-  const layerRef = useRef(null);
   const menuRef = useRef(null);
   const ctxMenuRef = useRef(null);
-  const prevWs = useRef(1);
   const siemShownRef = useRef(false);
   const themeObj = THEMES.find((t) => t.id === themeId) ?? THEMES[0];
 
@@ -1798,23 +1664,15 @@ const KaliDesktop = forwardRef(function KaliDesktop(_props, ref) {
     bringToFront(rootRef.current?.querySelector(`[data-win="${id}"]`));
     setActiveWin(id);
   };
-  const isOpen = (id) => where[id] === ws;
+  const isOpen = (id) => opened[id];
 
   const openWin = (id) => {
-    setWhere((w) => ({ ...w, [id]: ws }));
+    setOpened((o) => ({ ...o, [id]: true }));
     setMinimized((m) => (m[id] ? { ...m, [id]: false } : m));
     requestAnimationFrame(() => front(id));
   };
-  const jumpWorkspaceWin = (targetWs, winId) => {
-    setWhere((w) => ({ ...w, [winId]: targetWs }));
-    setMinimized((m) => ({ ...m, [winId]: false }));
-    setWs(targetWs);
-    setMenuOpen(false);
-    setCtxMenu(null);
-    requestAnimationFrame(() => front(winId));
-  };
   const close = (id) => {
-    setWhere((w) => ({ ...w, [id]: undefined }));
+    setOpened((o) => ({ ...o, [id]: false }));
     setMinimized((m) => ({ ...m, [id]: false }));
     setMaximized((m) => ({ ...m, [id]: false }));
   };
@@ -1839,27 +1697,16 @@ const KaliDesktop = forwardRef(function KaliDesktop(_props, ref) {
     navTo(id, proj);
     openWin('tarayici');
   };
-  const openProjectInWs1 = (projName) => {
-    setWs(1);
-    navTo('projeler', projName);
-    setWhere((w) => ({ ...w, tarayici: 1 }));
-    setMinimized((m) => ({ ...m, tarayici: false }));
-    requestAnimationFrame(() => front('tarayici'));
-  };
-  // Terminal simgesi: bu alanda henüz açık olmayan ilk terminali açar.
+  // Terminal simgesi: henüz açık olmayan ilk terminali açar.
   const openTerminal = () => openWin(TERMINALS.find((t) => !isOpen(t.id))?.id ?? TERMINALS[0].id);
 
   const runInTerminal = (cmd) => {
-    setWs(1);
-    setWhere((w) => ({ ...w, t1: 1 }));
-    setMinimized((m) => ({ ...m, t1: false }));
     setExecReq((prev) => ({ seq: (prev?.seq ?? 0) + 1, cmd }));
-    requestAnimationFrame(() => front('t1'));
+    openWin('t1');
   };
 
   const resetDesktop = () => {
-    setWs(1);
-    setWhere(makeInitialWhere());
+    setOpened(makeInitialOpen());
     setMinimized({});
     setMaximized({});
     setMenuOpen(false);
@@ -1918,22 +1765,10 @@ const KaliDesktop = forwardRef(function KaliDesktop(_props, ref) {
     };
   }, [menuOpen, ctxMenu]);
 
-  // Çalışma alanı değişince pencereler yana kayarak gelir (Linux'taki gibi).
-  useEffect(() => {
-    const dir = Math.sign(ws - prevWs.current);
-    prevWs.current = ws;
-    if (!dir || !layerRef.current) return;
-    gsap.fromTo(layerRef.current, { xPercent: dir * 6, autoAlpha: 0 }, { xPercent: 0, autoAlpha: 1, duration: 0.4, ease: 'power2.out' });
-  }, [ws]);
-
   const tasks = [
     { id: 'tarayici', label: 'Tarayıcı', icon: Icon.globe },
-    { id: 'soc', label: 'SOC / Purple Lab', icon: Icon.shield },
-    { id: 'topology', label: 'Ağ Topolojisi', icon: Icon.network },
-    { id: 'hud', label: 'Cyber HUD', icon: Icon.cpu },
     ...TERMINALS.map((t) => ({ id: t.id, label: t.title, icon: Icon.terminal })),
   ].filter((t) => isOpen(t.id));
-  const busy = (n) => WINDOW_IDS.some((id) => where[id] === n);
 
   const onDesktopContextMenu = (e) => {
     if (e.target.closest('[data-win], [data-k="panel"], button, a, input, [role="menu"]')) return;
@@ -1959,8 +1794,8 @@ const KaliDesktop = forwardRef(function KaliDesktop(_props, ref) {
     >
       <Wallpaper theme={themeObj} />
 
-      <div data-k="desktop" onContextMenu={onDesktopContextMenu} className="absolute inset-0">
-        <div data-k="panel" className="relative z-[60] flex h-8 items-center gap-2 bg-[#14161d]/95 px-2 text-white/70 shadow-[0_1px_0_rgba(255,255,255,0.06)]">
+      <div data-k="desktop" onContextMenu={onDesktopContextMenu} className="absolute inset-0 [&_button]:min-h-6 [&_button:not([data-tab])]:min-w-6 [&_a]:min-h-6 [&_a]:min-w-6 [&_a]:inline-flex [&_a]:items-center">
+        <div data-k="panel" className="relative z-[60] flex h-8 items-center gap-1 sm:gap-2 bg-[#14161d]/95 px-2 text-white/70 shadow-[0_1px_0_rgba(255,255,255,0.06)]">
           <div ref={menuRef} className="relative">
             <button
               type="button"
@@ -1986,11 +1821,11 @@ const KaliDesktop = forwardRef(function KaliDesktop(_props, ref) {
                   <p className="font-mono text-[11px] font-bold text-white">
                     {P.user}@{P.host}
                   </p>
-                  <p className="font-mono text-[10px] text-white/45">Purple Team Workstation</p>
+                  <p className="font-mono text-[11px] text-white/65">Purple Team Workstation</p>
                 </div>
 
                 <div className="mt-2 space-y-0.5">
-                  <p className="px-2 py-1 font-mono text-[9.5px] uppercase tracking-[0.2em] text-white/40">Portfolyo</p>
+                  <p className="px-2 py-1 font-mono text-[11px] uppercase tracking-[0.2em] text-white/65">Portfolyo</p>
                   {TABS.map((t) => (
                     <button
                       key={t.id}
@@ -2003,13 +1838,13 @@ const KaliDesktop = forwardRef(function KaliDesktop(_props, ref) {
                       className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left hover:bg-[#367bf0]/25 hover:text-white"
                     >
                       <span>{t.label}</span>
-                      <span className="font-mono text-[10px] text-white/40">/{t.id}</span>
+                      <span className="font-mono text-[11px] text-white/65">/{t.id}</span>
                     </button>
                   ))}
                 </div>
 
                 <div className="mt-2 space-y-0.5 border-t border-white/10 pt-2">
-                  <p className="px-2 py-1 font-mono text-[9.5px] uppercase tracking-[0.2em] text-white/40">Laboratuvar &amp; Görsel Alanlar</p>
+                  <p className="px-2 py-1 font-mono text-[11px] uppercase tracking-[0.2em] text-white/65">Terminaller</p>
                   {TERMINALS.map((term) => (
                     <button
                       key={term.id}
@@ -2028,42 +1863,6 @@ const KaliDesktop = forwardRef(function KaliDesktop(_props, ref) {
                   <button
                     type="button"
                     role="menuitem"
-                    onClick={() => jumpWorkspaceWin(2, 'soc')}
-                    className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left font-mono text-[11px] text-[#6effbe] hover:bg-[#6effbe]/15"
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      {Icon.shield}
-                      <span>SOC / Purple Lab</span>
-                    </span>
-                    <span className="text-[10px] text-white/45">Alan 2</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => jumpWorkspaceWin(3, 'topology')}
-                    className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left font-mono text-[11px] text-[#5ee6ff] hover:bg-[#5ee6ff]/15"
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      {Icon.network}
-                      <span>Ağ Topolojisi</span>
-                    </span>
-                    <span className="text-[10px] text-white/45">Alan 3</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => jumpWorkspaceWin(4, 'hud')}
-                    className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left font-mono text-[11px] text-[#c4a1ff] hover:bg-[#a78bfa]/20"
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      {Icon.cpu}
-                      <span>Cyber HUD &amp; MITRE</span>
-                    </span>
-                    <span className="text-[10px] text-white/45">Alan 4</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
                     onClick={() => {
                       runInTerminal('ls -la');
                       setMenuOpen(false);
@@ -2077,7 +1876,7 @@ const KaliDesktop = forwardRef(function KaliDesktop(_props, ref) {
 
                 <div className="mt-2 border-t border-white/10 pt-2">
                   <div className="flex items-center justify-between px-2 py-1">
-                    <span className="font-mono text-[9.5px] uppercase tracking-[0.2em] text-white/40">Tema</span>
+                    <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-white/65">Tema</span>
                     <span className="flex items-center gap-1.5">
                       {THEMES.map((t) => (
                         <button
@@ -2130,31 +1929,7 @@ const KaliDesktop = forwardRef(function KaliDesktop(_props, ref) {
               {Icon.globe}
             </button>
           </span>
-          {/* Çalışma alanları: tıklayınca geçilir; içinde pencere olanların altında çizgi. */}
-          <span className="flex items-center gap-0.5 font-mono text-[10px]" role="group" aria-label="Çalışma alanları">
-            {[1, 2, 3, 4].map((n) => (
-              <button
-                key={n}
-                type="button"
-                onClick={() => {
-                  setWs(n);
-                  const defaultWin = { 1: 'tarayici', 2: 'soc', 3: 'topology', 4: 'hud' }[n];
-                  if (defaultWin && where[defaultWin] === n) setActiveWin(defaultWin);
-                }}
-                aria-pressed={n === ws}
-                aria-label={`Çalışma alanı ${n}: ${WORKSPACE_LABELS[n]}`}
-                title={`Alan ${n}: ${WORKSPACE_LABELS[n]}`}
-                style={n === ws ? { backgroundColor: themeObj.accent } : undefined}
-                className={`relative grid h-5 w-5 place-items-center rounded-sm transition-colors duration-200 ${
-                  n === ws ? 'text-white shadow-[0_0_12px_-2px_var(--k-accent)]' : 'bg-white/5 hover:bg-white/15'
-                }`}
-              >
-                {n}
-                {busy(n) && n !== ws && <span className="absolute bottom-0.5 h-[2px] w-2 rounded bg-white/60" />}
-              </button>
-            ))}
-          </span>
-          <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+          <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
             {tasks.map((t) => (
               <button
                 key={t.id}
@@ -2166,9 +1941,8 @@ const KaliDesktop = forwardRef(function KaliDesktop(_props, ref) {
                   if (minimized[t.id]) toggleMin(t.id);
                   requestAnimationFrame(() => front(t.id));
                 }}
-                className={`flex min-w-0 max-w-44 items-center gap-1.5 rounded px-2 py-1 text-[11px] transition hover:bg-white/10 ${
-                  minimized[t.id] ? 'bg-white/[0.03] text-white/45' : activeWin === t.id ? 'bg-white/[0.12] text-white' : 'bg-white/[0.06] text-white/80'
-                }`}
+                className={`flex min-w-0 max-w-44 items-center justify-center gap-1.5 rounded px-1 md:px-2 py-1 text-[11px] transition hover:bg-white/10 ${minimized[t.id] ? 'bg-white/[0.03] text-white/45' : activeWin === t.id ? 'bg-white/[0.12] text-white' : 'bg-white/[0.06] text-white/80'
+                  }`}
               >
                 {t.icon}
                 <span className="hidden truncate md:inline">{t.label}</span>
@@ -2181,13 +1955,13 @@ const KaliDesktop = forwardRef(function KaliDesktop(_props, ref) {
                 <button
                   type="button"
                   onClick={() => setCtfOpen((o) => !o)}
-                  className="inline-flex items-center gap-1 rounded border border-[#6effbe]/40 bg-[#6effbe]/15 px-1.5 py-0.5 font-mono text-[10px] text-[#6effbe] hover:bg-[#6effbe]/25"
+                  className="inline-flex items-center gap-1 rounded border border-[#6effbe]/40 bg-[#6effbe]/15 px-1.5 py-0.5 font-mono text-[11px] text-[#6effbe] hover:bg-[#6effbe]/25"
                 >
                   ⚑ CTF
                 </button>
                 {ctfOpen && (
                   <div className="k-toast absolute right-0 top-7 z-[70] w-64 rounded-lg border border-[#6effbe]/30 bg-[#10151e]/95 p-3 text-xs shadow-2xl backdrop-blur-md">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#6effbe]">Incident Contained</p>
+                    <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#6effbe]">Incident Contained</p>
                     <p className="mt-1.5 text-white/80">
                       CRT-01 anomalisi çözüldü. Güncel staj/iletişim bilgileri için hızlı bağlantılar:
                     </p>
@@ -2244,11 +2018,12 @@ const KaliDesktop = forwardRef(function KaliDesktop(_props, ref) {
                   aria-label={`Tema: ${t.label}`}
                   aria-pressed={themeId === t.id}
                   title={`Tema: ${t.label}`}
-                  className={`h-2.5 w-2.5 cursor-pointer rounded-full border transition ${
-                    themeId === t.id ? 'scale-125 border-white shadow-[0_0_8px_currentColor]' : 'border-white/25 opacity-65 hover:opacity-100'
-                  }`}
-                  style={{ backgroundColor: t.accent, color: t.accent }}
-                />
+                  className="grid place-items-center"
+                >
+                  <span className={`h-2.5 w-2.5 cursor-pointer rounded-full border transition ${themeId === t.id ? 'scale-125 border-white shadow-[0_0_8px_currentColor]' : 'border-white/25 opacity-65 hover:opacity-100'
+                    }`}
+                  style={{ backgroundColor: t.accent, color: t.accent }} />
+                </button>
               ))}
             </span>
             {/* Senkron SFX anahtarı */}
@@ -2258,7 +2033,7 @@ const KaliDesktop = forwardRef(function KaliDesktop(_props, ref) {
               aria-pressed={sfxOn}
               aria-label={sfxOn ? 'Ses efektlerini kapat' : 'Ses efektlerini aç'}
               title={`SFX: ${sfxOn ? 'Açık' : 'Kapalı'}`}
-              className="inline-flex cursor-pointer items-center gap-1 rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[9.5px] text-white/70 transition hover:border-white/30 hover:text-white"
+              className="inline-flex cursor-pointer items-center gap-1 rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[11px] text-white/70 transition hover:border-white/30 hover:text-white"
             >
               <span className={`h-1.5 w-1.5 rounded-full ${sfxOn ? 'bg-[#6effbe] shadow-[0_0_6px_#6effbe]' : 'bg-white/30'}`} />
               <span className="hidden sm:inline">SFX</span>
@@ -2281,28 +2056,26 @@ const KaliDesktop = forwardRef(function KaliDesktop(_props, ref) {
         </div>
 
         {/* XFCE SIEM Bildirimi (CRT-01 → Masaüstü köprüsü) */}
-        {siemToast && (
+        {siemToast && !WINDOW_IDS.some((id) => opened[id] && maximized[id] && !minimized[id]) && (
           <div
             role="status"
-            className="k-toast absolute right-3 top-10 z-[55] w-[290px] rounded-lg border border-[#ff4d7d]/35 bg-[#12151f]/95 p-3 text-xs shadow-[0_18px_40px_rgba(0,0,0,0.8)] backdrop-blur-md sm:w-[330px]"
+            className="k-toast absolute right-3 bottom-3 z-[55] grid w-[min(280px,calc(100%-24px))] grid-cols-[1fr_auto] items-center gap-x-1 rounded-lg border border-[#ff4d7d]/35 bg-[#12151f]/95 px-3 py-1.5 text-xs shadow-[0_18px_40px_rgba(0,0,0,0.8)] backdrop-blur-md sm:right-[2%] sm:w-[34%] sm:max-w-[390px] sm:py-2"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-[#ff4d7d] shadow-[0_0_8px_#ff4d7d]" />
-                <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#ff8aa8]">SIEM · CRT-01</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSiemToast(false)}
-                aria-label="Bildirimi kapat"
-                className="text-white/50 hover:text-white"
-              >
-                ×
-              </button>
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-[#ff4d7d]" />
+              <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#ff8aa8]">SIEM · CRT-01</span>
             </div>
-            <p className="mt-1.5 leading-relaxed text-white/80">
-              <code className="font-mono text-[#c4a1ff]">fsociety00.dat</code> anomalisi algılandı —{' '}
-              <code className="font-mono text-white/90">~/.auth.log</code> incele.
+            <button
+              type="button"
+              onClick={() => setSiemToast(false)}
+              aria-label="Bildirimi kapat"
+              className="justify-self-end text-white/65 hover:text-white"
+            >
+              ×
+            </button>
+            <p className="text-white/80 sm:col-span-2">
+              <code className="font-mono text-[#c4a1ff]">fsociety00.dat</code> anomalisi
+              <span className="hidden sm:inline"> algılandı — <code className="font-mono text-white/90">~/.auth.log</code> incele.</span>
             </p>
             <button
               type="button"
@@ -2310,9 +2083,9 @@ const KaliDesktop = forwardRef(function KaliDesktop(_props, ref) {
                 setSiemToast(false);
                 runInTerminal('ls -la');
               }}
-              className="mt-2 font-mono text-[11px] text-[#8ab4ff] underline decoration-white/25 underline-offset-4 hover:text-white"
+              className="justify-self-start font-mono text-[11px] text-[#8ab4ff] underline decoration-white/25 underline-offset-4 hover:text-white"
             >
-              Terminalde İncele →
+              <span className="hidden sm:inline">Terminalde </span>İncele →
             </button>
           </div>
         )}
@@ -2338,36 +2111,9 @@ const KaliDesktop = forwardRef(function KaliDesktop(_props, ref) {
               <span>Terminal (neofetch)</span>
               {Icon.terminal}
             </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => jumpWorkspaceWin(2, 'soc')}
-              className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-[#6effbe] hover:bg-[#6effbe]/15"
-            >
-              <span>SOC / Purple Lab</span>
-              <span className="text-[10px] text-white/45">Alan 2</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => jumpWorkspaceWin(3, 'topology')}
-              className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-[#5ee6ff] hover:bg-[#5ee6ff]/15"
-            >
-              <span>Ağ Topolojisi</span>
-              <span className="text-[10px] text-white/45">Alan 3</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => jumpWorkspaceWin(4, 'hud')}
-              className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-[#c4a1ff] hover:bg-[#a78bfa]/15"
-            >
-              <span>Cyber HUD &amp; MITRE</span>
-              <span className="text-[10px] text-white/45">Alan 4</span>
-            </button>
             <div className="my-1 border-t border-white/10" />
             <div className="flex items-center justify-between px-2.5 py-1.5">
-              <span className="text-[10px] uppercase tracking-[0.16em] text-white/45">Tema</span>
+              <span className="text-[11px] uppercase tracking-[0.16em] text-white/65">Tema</span>
               <span className="flex items-center gap-1.5">
                 {THEMES.map((t) => (
                   <button
@@ -2421,7 +2167,7 @@ const KaliDesktop = forwardRef(function KaliDesktop(_props, ref) {
 
         <DesktopIcons tab={isOpen('tarayici') ? tab : null} openTab={(id) => openTab(id, null)} focusTerminal={openTerminal} />
 
-        <div ref={layerRef} className="pointer-events-none absolute inset-0 isolate z-10 [&>*]:pointer-events-auto">
+        <div className="pointer-events-none absolute inset-0 isolate z-10 [&>*]:pointer-events-auto">
           <Browser
             tab={tab}
             project={project}
@@ -2430,7 +2176,6 @@ const KaliDesktop = forwardRef(function KaliDesktop(_props, ref) {
             forward={forward}
             canBack={nav.idx > 0}
             canForward={nav.idx < nav.history.length - 1}
-            ws={ws}
             active={activeWin === 'tarayici'}
             onFocus={setActiveWin}
             closed={!isOpen('tarayici')}
@@ -2439,67 +2184,11 @@ const KaliDesktop = forwardRef(function KaliDesktop(_props, ref) {
             onMinimize={() => toggleMin('tarayici')}
             onToggleMax={() => toggleMax('tarayici')}
             onClose={() => close('tarayici')}
-            onRunDemo={runInTerminal}
           />
-          <SocLab
-            ws={ws}
-            active={activeWin === 'soc'}
-            onFocus={setActiveWin}
-            theme={themeObj}
-            closed={!isOpen('soc')}
-            minimized={!!minimized.soc}
-            maximized={!!maximized.soc}
-            onMinimize={() => toggleMin('soc')}
-            onToggleMax={() => toggleMax('soc')}
-            onClose={() => close('soc')}
-            onOpenProject={openProjectInWs1}
-            onRunDemo={runInTerminal}
-          />
-          <Win
-            id="topology"
-            ws={ws}
-            active={activeWin === 'topology'}
-            onFocus={setActiveWin}
-            label="Ağ Topolojisi & Saldırı Haritası"
-            closed={!isOpen('topology')}
-            minimized={!!minimized.topology}
-            maximized={!!maximized.topology}
-            onMinimize={() => toggleMin('topology')}
-            onToggleMax={() => toggleMax('topology')}
-            onClose={() => close('topology')}
-            className="left-[3%] right-[3%] top-10 bottom-3 sm:left-[5%] sm:right-[5%] sm:top-[9%] sm:bottom-[5%]"
-            bar={<p className="truncate py-1.5 text-center font-mono text-[11px] text-white/55">Ağ Topolojisi — Canlı Saldırı &amp; Savunma Haritası</p>}
-          >
-            <CyberTopology
-              active={isOpen('topology') && !minimized.topology}
-              theme={themeObj}
-              onOpenProject={openProjectInWs1}
-              onRunDemo={runInTerminal}
-              onActionTone={playUiChime}
-            />
-          </Win>
-          <Win
-            id="hud"
-            ws={ws}
-            active={activeWin === 'hud'}
-            onFocus={setActiveWin}
-            label="Cyber HUD & MITRE ATT&CK Matrisi"
-            closed={!isOpen('hud')}
-            minimized={!!minimized.hud}
-            maximized={!!maximized.hud}
-            onMinimize={() => toggleMin('hud')}
-            onToggleMax={() => toggleMax('hud')}
-            onClose={() => close('hud')}
-            className="left-[3%] right-[3%] top-10 bottom-3 sm:left-[5%] sm:right-[5%] sm:top-[9%] sm:bottom-[5%]"
-            bar={<p className="truncate py-1.5 text-center font-mono text-[11px] text-white/55">Cyber HUD — Sistem Telemetrisi &amp; MITRE ATT&amp;CK</p>}
-          >
-            <CyberHud active={isOpen('hud') && !minimized.hud} theme={themeObj} onOpenProject={openProjectInWs1} />
-          </Win>
           {TERMINALS.map((t) => (
             <Terminal
               key={t.id}
               t={t}
-              ws={ws}
               active={activeWin === t.id}
               onFocus={setActiveWin}
               closed={!isOpen(t.id)}
@@ -2527,17 +2216,16 @@ export { TABS };
 
 // ─── Scroll timeline'ı: masaüstü kaydırdıkça açılır ───
 // Siyah ekran → duvar kağıdı → panel, simgeler → pencereler açılır → terminaller komutlarını yazar.
-// Sekmeler ve 1–4 çalışma alanları scroll'la değişmez; onlar tıklamayla.
+// Sekmeler scroll'la değişmez; onlar tıklamayla.
 export function addDesktopScroll(tl, root) {
   const q = (s) => root.querySelector(s);
   const qa = (s) => [...root.querySelectorAll(s)];
   const wall = q('[data-k="wall"]');
   const panel = q('[data-k="panel"]');
   const win = (id) => q(`[data-win="${id}"]`);
-  const termInput = q('[data-term-input]');
+  const termInput = q('[data-task="t1"]') && q('[data-term-input]');
 
-  // Sadece başlangıçta (Alan 1'de) açık olan pencereler scroll timeline'ına dahil edilir;
-  // Alan 2'deki SOC penceresi çalışma alanı değiştirilince doğrudan görünür.
+  // Sadece başlangıçta açık olan pencereler scroll timeline'ına dahil edilir.
   const isStartOpen = (id) => !!q(`[data-task="${id}"]`);
   const startWins = WINDOW_IDS.filter(isStartOpen).map(win).filter(Boolean);
   gsap.set(wall, { autoAlpha: 0, scale: 1.12 });

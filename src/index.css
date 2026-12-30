@@ -63,6 +63,53 @@ body {
 }
 
 /* Proje kapağı SVG mikro animasyonları (yalnızca hover'da) */
+.hero-name-rule {
+  transform-origin: left;
+}
+
+@media (width < 640px) {
+  .portfolio-tabs {
+    position: relative;
+    mask-image: linear-gradient(to right, transparent, black var(--fade-start, 0px), black calc(100% - var(--fade-end, 0px)), transparent);
+  }
+  .portfolio-tabs.fade-left { --fade-start: 18px; }
+  .portfolio-tabs.fade-right { --fade-end: 18px; }
+  .portfolio-tabs::after {
+    content: '';
+    position: absolute;
+    inset: auto auto 0 0;
+    height: 2px;
+    width: var(--tab-width, 0px);
+    background: var(--k-accent, #a78bfa);
+    transform: translateX(var(--tab-x, 0px));
+    pointer-events: none;
+  }
+}
+
+.pc-packet {
+  opacity: 0;
+  stroke-dasharray: 6 104;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-name-rule { animation: name-rule 1.1s ease-out both; }
+  .portfolio-tabs::after { transition: transform 220ms ease-out; }
+  .k-holo-card:is(:hover, :focus-visible, :active) .pc-packet {
+    animation: packet-travel 1.65s linear infinite;
+  }
+}
+
+@keyframes name-rule {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes packet-travel {
+  0% { stroke-dashoffset: 6; opacity: 0; }
+  10%, 90% { opacity: 1; }
+  100% { stroke-dashoffset: -100; opacity: 0; }
+}
+
 .group:hover .pc-flow {
   animation: pc-flow 1.4s linear infinite;
 }

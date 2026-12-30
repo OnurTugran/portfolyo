@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
+import { P } from './KaliDesktop.jsx';
 import KaliLogin, { addLoginTimeline } from './KaliLogin.jsx';
 import FsocietyScreen, { FS_W, FS_H, fsocietyLife } from './FsocietyScreen.jsx';
 import { TALL_BOX, tallLife, tvLife } from './sideScreens.js';
@@ -489,7 +490,6 @@ export default function HeroScene() {
 
           mm.add(MOTION_QUERY, () => {
             // ── 1. aşama: siyah ekran → kenarlardan süzülen beyaz çizgiler ──
-            gsap.set(titleRef.current, { autoAlpha: 0, y: 16 });
             gsap.set(color, { opacity: 0 });
             const box = visibleBox(svg);
             const probe = document.createElementNS(SVG_NS, 'path');
@@ -724,8 +724,7 @@ export default function HeroScene() {
               ),
             );
 
-            tl.to(titleRef.current, { autoAlpha: 1, y: 0, duration: 0.8, ease: 'power2.out' }, '-=0.4');
-            tl.fromTo(hintRef.current, { autoAlpha: 0, y: -6 }, { autoAlpha: 1, y: 0, duration: 0.5, ease: 'power2.out' }, '>-0.2');
+            tl.fromTo(hintRef.current, { autoAlpha: 0, y: -6 }, { autoAlpha: 1, y: 0, duration: 0.5, ease: 'power2.out' }, '+=0.2');
             // Otomatik kaydırma burada durur; buradan sonrası kullanıcının scroll'u.
             tl.addLabel('dur');
             tl.to({}, { duration: 0.4 });
@@ -827,7 +826,9 @@ export default function HeroScene() {
             if (window.matchMedia('(hover: hover) and (pointer: fine)').matches && contentRef.current && titleParallaxRef.current) {
               const setCX = gsap.quickTo(contentRef.current, 'x', { duration: 0.75, ease: 'power2.out' });
               const setCY = gsap.quickTo(contentRef.current, 'y', { duration: 0.75, ease: 'power2.out' });
-              const setCS = gsap.quickTo(contentRef.current, 'scale', { duration: 0.75, ease: 'power2.out' });
+              // quickTo 'scale' kısaltmasını desteklemez; iki eksen ayrı verilir.
+              const setCSX = gsap.quickTo(contentRef.current, 'scaleX', { duration: 0.75, ease: 'power2.out' });
+              const setCSY = gsap.quickTo(contentRef.current, 'scaleY', { duration: 0.75, ease: 'power2.out' });
               const setTX = gsap.quickTo(titleParallaxRef.current, 'x', { duration: 0.75, ease: 'power2.out' });
               const setTY = gsap.quickTo(titleParallaxRef.current, 'y', { duration: 0.75, ease: 'power2.out' });
               const pointer = { nx: 0, ny: 0 };
@@ -836,14 +837,16 @@ export default function HeroScene() {
                 if (amp <= 0.001) {
                   setCX(0);
                   setCY(0);
-                  setCS(1);
+                  setCSX(1);
+                  setCSY(1);
                   setTX(0);
                   setTY(0);
                   return;
                 }
                 setCX(-pointer.nx * 6 * amp);
                 setCY(-pointer.ny * 4 * amp);
-                setCS(1 + 0.012 * amp);
+                setCSX(1 + 0.012 * amp);
+                setCSY(1 + 0.012 * amp);
                 setTX(pointer.nx * 4 * amp);
                 setTY(pointer.ny * 2.5 * amp);
               };
@@ -1473,16 +1476,27 @@ export default function HeroScene() {
 
         <div
           ref={titleRef}
-          className="pointer-events-none invisible absolute left-6 top-8 max-w-sm opacity-0 sm:left-12 sm:top-14"
+          className="pointer-events-none absolute left-6 right-6 top-8 max-w-sm sm:left-12 sm:top-14"
         >
-          <div ref={titleParallaxRef}>
-            <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-white/50">Purple Team</p>
+          <div aria-hidden="true" className="absolute -left-6 -top-8 -bottom-16 w-screen bg-[linear-gradient(to_bottom,#03040a_0%,rgba(3,4,10,0.96)_80%,transparent_100%)] sm:hidden" />
+          <div ref={titleParallaxRef} className="max-sm:relative">
+            <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-white/70"><span aria-hidden="true" className="text-[#c4a1ff]">// </span>Purple Team</p>
             <h1 className="mt-3 font-serif text-5xl leading-[0.95] text-white sm:text-6xl">Emin Onur Tuğran</h1>
+            <span aria-hidden="true" className="hero-name-rule relative mt-4 block h-0.5 w-24 rounded-full bg-[#a78bfa] after:absolute after:-right-3 after:-top-1 after:h-2.5 after:w-1 after:bg-[#c4a1ff]" />
             <p className="mt-4 text-sm leading-relaxed text-white/70">
-              Saldırıyı anlayan, savunmayı kuran.
-              <span className="block text-white/40">Thinks like an attacker, builds like a defender.</span>
+              SOC / güvenlik ekibinde staj arıyorum
             </p>
-            <p ref={hintRef} className="invisible mt-8 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.3em] text-white/45 opacity-0">
+            <div className="mt-4 flex flex-wrap items-center gap-4">
+            {P.cv && (
+              <a href={P.cv} target="_blank" rel="noreferrer" className="pointer-events-auto inline-flex min-h-11 items-center gap-3 rounded-md border border-[#a78bfa]/55 bg-[#a78bfa]/10 px-4 font-mono text-xs text-white/90 transition-colors hover:border-[#c4a1ff] hover:bg-[#a78bfa]/20 focus-visible:outline-[#c4a1ff]">
+                CV’yi Görüntüle <span aria-hidden="true" className="text-[#c4a1ff]">↗</span>
+              </a>
+            )}
+              <a href={P.github} target="_blank" rel="noreferrer" className="pointer-events-auto inline-flex min-h-11 items-center gap-2 px-1 font-mono text-xs text-white/85 hover:text-[#c4a1ff]">
+                GitHub <span aria-hidden="true">↗</span>
+              </a>
+            </div>
+            <p ref={hintRef} className="invisible mt-8 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.3em] text-white/65 opacity-0">
               <span className="inline-block animate-bounce">↓</span> kaydır
             </p>
           </div>
@@ -1505,7 +1519,7 @@ export default function HeroScene() {
                 key={num}
                 type="button"
                 onClick={() => scrollToStage(idx)}
-                className="group flex items-center gap-2 py-0.5 font-mono text-[10px] tracking-[0.18em] focus:outline-none"
+                className="group flex min-h-6 items-center gap-2 py-0.5 font-mono text-[11px] tracking-[0.18em] focus:outline-none"
               >
                 <span
                   className={`transition-all duration-200 ${
@@ -1531,7 +1545,7 @@ export default function HeroScene() {
           type="button"
           onClick={() => scrollToStage(3)}
           aria-label="Doğrudan Kali Linux masaüstüne atla"
-          className="pointer-events-auto absolute bottom-5 left-5 z-20 inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/15 bg-black/55 px-3 py-1.5 font-mono text-[10px] tracking-[0.18em] text-white/70 backdrop-blur-md transition hover:border-[#a78bfa]/60 hover:text-white sm:bottom-8 sm:left-8"
+          className="pointer-events-auto absolute bottom-5 left-5 z-20 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-white/15 bg-black/55 px-3 py-1.5 font-mono text-[10px] tracking-[0.18em] text-white/70 backdrop-blur-md transition hover:border-[#a78bfa]/60 hover:text-white sm:bottom-8 sm:left-8"
         >
           <span>Masaüstüne Atla</span>
           <span className="text-[#c4a1ff]">↓</span>
@@ -1546,7 +1560,7 @@ export default function HeroScene() {
           }}
           aria-pressed={sfxOn}
           aria-label={sfxOn ? 'Ortam sesini kapat' : 'Ortam sesini aç'}
-          className="pointer-events-auto absolute bottom-5 right-5 z-20 inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/15 bg-black/55 px-3 py-1.5 font-mono text-[10px] tracking-[0.2em] text-white/70 backdrop-blur-md transition hover:border-white/35 hover:text-white sm:bottom-8 sm:right-8"
+          className="pointer-events-auto absolute bottom-5 right-5 z-20 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-white/15 bg-black/55 px-3 py-1.5 font-mono text-[10px] tracking-[0.2em] text-white/70 backdrop-blur-md transition hover:border-white/35 hover:text-white sm:bottom-8 sm:right-8"
         >
           <span className={`h-1.5 w-1.5 rounded-full ${sfxOn ? 'bg-[#6effbe] shadow-[0_0_8px_#6effbe]' : 'bg-white/30'}`} />
           <span>SFX: {sfxOn ? 'ON' : 'OFF'}</span>
